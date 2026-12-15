@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087b52">
+<title>Familiens handleliste</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3f6f4;
+  color: #20352b;
+}
+
+header {
+  background: #087b52;
+  color: white;
+  padding: 22px 15px;
+  text-align: center;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+header p {
+  margin-bottom: 0;
+  font-size: 13px;
+}
+
+main {
+  max-width: 650px;
+  margin: auto;
+  padding: 12px;
+}
+
+nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+button {
+  padding: 12px;
+  border: 1px solid #c5d4cb;
+  border-radius: 9px;
+  background: white;
+  color: #20352b;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+button.primary,
+nav button.active {
+  background: #087b52;
+  color: white;
+  border-color: #087b52;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #a9b9af;
+  border-radius: 8px;
+  font-size: 16px;
+  background: white;
+}
+
+label {
+  display: block;
+  margin: 12px 0 5px;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.card {
+  background: white;
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px #00000012;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.full {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.item {
+  border-bottom: 1px solid #ddd;
+  padding: 12px 0;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.item img {
+  max-width: 85px;
+  max-height: 85px;
+  border-radius: 8px;
+}
+
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.small {
+  font-size: 13px;
+  color: #617168;
+}
+
+.warning {
+  background: #fff2cd;
+  color: #644400;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+
+.success {
+  background: #e0f5e8;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+
+.quick {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.stock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.stock-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-row button {
+  min-width: 44px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media(max-width: 370px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🛒 Familiens handleliste</h1>
+  <p>Øyvind · Ann Kristin · Mika · Anna Malin</p>
+</header>
+
+<main>
+
+<nav>
+  <button class="active" onclick="showTab('shop',this)">
+    🛒 Handle
+  </button>
+
+  <button onclick="showTab('stock',this)">
+    🏠 Lager
+  </button>
+
+  <button onclick="showTab('deals',this)">
+    💰 Tilbud
+  </button>
+</nav>
+
+<!-- HANDLELISTE -->
+
+<section id="shop">
+
+<div class="card">
+  <h2>Handleliste</h2>
+  <strong id="total">0 kr</strong>
+  <p id="count" class="small"></p>
+</div>
+
+<div class="card">
+
+<h3>➕ Legg til vare</h3>
+
+<label for="name">Vare</label>
+<input id="name" placeholder="F.eks. kaffe">
+
+<div class="grid">
+
+<div>
+<label for="qty">Ønsket antall</label>
+<input id="qty" type="number" min="1" value="1">
+</div>
+
+<div>
+<label for="unit">Enhet</label>
+<select id="unit">
+<option>stk</option>
+<option>poser</option>
+<option>pakker</option>
+<option>liter</option>
+<option>kg</option>
+</select>
+</div>
+
+<div>
+<label for="person">Lagt til av</label>
+<select id="person">
+<option>Øyvind</option>
+<option>Ann Kristin</option>
+<option>Mika</option>
+<option>Anna Malin</option>
+</select>
+</div>
+
+<div>
+<label for="store">Butikk</label>
+<select id="store">
+<option>REMA 1000</option>
+<option>KIWI</option>
+<option>Coop Extra</option>
+<option>Coop Obs</option>
+<option>MENY</option>
+<option>SPAR</option>
+<option>Valgfri butikk</option>
+</select>
+</div>
+
+</div>
+
+<label for="price">Pris per enhet (kr)</label>
+<input id="price" type="number" min="0"
+       step="0.01" placeholder="Valgfritt">
+
+<label for="photo">📷 Bilde av varen</label>
+<input id="photo" type="file"
+       accept="image/*" capture="environment">
+
+<button class="primary full" onclick="checkAndAdd()">
+  🔎 Sjekk lager og legg til
+</button>
+
+<div id="warning" aria-live="polite"></div>
+
+</div>
+
+<div class="card">
+
+<h3>Varer som skal handles</h3>
+
+<div id="shoppingItems"></div>
+
+<button class="primary full" onclick="transferAll()">
+  📦 Legg alle kjøpte varer på lager
+</button>
+
+<p id="shopMessage" class="small"></p>
+
+</div>
+
+</section>
+
+<!-- MATLAGER -->
+
+<section id="stock" hidden>
+
+<div class="card">
+
+<h2>🏠 Mitt matlager</h2>
+
+<p>Registrer varene dere allerede har hjemme.</p>
+
+<h3>⚡ Hurtigregistrering</h3>
+
+<div class="quick" id="quickButtons"></div>
+
+</div>
+
+<div class="card">
+
+<h3>➕ Legg til på lager</h3>
+
+<label for="stockName">Vare</label>
+<input id="stockName" placeholder="F.eks. kaffe">
+
+<div class="grid">
+
+<div>
+<label for="stockQty">Antall som legges til</label>
+<input id="stockQty" type="number"
+       min="1" value="1">
+</div>
+
+<div>
+<label for="stockUnit">Enhet</label>
+<select id="stockUnit">
+<option>stk</option>
+<option>poser</option>
+<option>pakker</option>
+<option>liter</option>
+<option>kg</option>
+</select>
+</div>
+
+</div>
+
+<label for="location">Plassering</label>
+<select id="location">
+<option>Kjøkkenskap</option>
+<option>Kjøleskap</option>
+<option>Fryser</option>
+<option>Bod</option>
+<option>Annet</option>
+</select>
+
+<button class="primary full" onclick="registerStock()">
+  ➕ Legg til på lager
+</button>
+
+<p id="stockMessage" aria-live="polite"></p>
+
+</div>
+
+<div class="card">
+
+<h3>📦 Varer hjemme</h3>
+
+<label for="stockSearch">Søk etter vare</label>
+<input id="stockSearch"
+       placeholder="Søk i matlageret"
+       oninput="render()">
+
+<div id="stockItems"></div>
+
+</div>
+
+</section>
+
+<!-- TILBUD -->
+
+<section id="deals" hidden>
+
+<div class="card">
+
+<h2>💰 Tilbud og priser</h2>
+
+<p>Butikker:</p>
+
+<ul>
+<li>REMA 1000</li>
+<li>KIWI</li>
+<li>Coop Extra</li>
+<li>Coop Obs</li>
+<li>MENY</li>
+<li>SPAR</li>
+</ul>
+
+<p>
+Automatisk tilbudssøk kommer når vi har
+koblet appen til oppdaterte butikkdata.
+</p>
+
+<button onclick="alert(
+'Tilbudssøk er ikke aktivert ennå.'
+)">
+🔎 Sjekk tilbud
+</button>
+
+</div>
+
+</section>
+
+</main>
+
+<script>
+
+const STORAGE_KEY = "familiens_handleliste_v1";
+
+let shopping = [];
+let stock = [];
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function normalize(text) {
+  return text.trim().toLocaleLowerCase("nb-NO");
+}
+
+function money(value) {
+  return value.toLocaleString("nb-NO", {
+    style: "currency",
+    currency: "NOK"
+  });
+}
+
+function validQty(value) {
+  return Number.isInteger(value) &&
+         value > 0 &&
+         value <= 9999;
+}
+
+function save() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ shopping, stock })
+    );
+  } catch (error) {
+    console.warn("Kunne ikke lagre data", error);
+  }
+}
+
+function load() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+      const data = JSON.parse(saved);
+
+      shopping = Array.isArray(data.shopping)
+        ? data.shopping : [];
+
+      stock = Array.isArray(data.stock)
+        ? data.stock : [];
+    }
+  } catch (error) {
+    console.warn("Kunne ikke lese lagrede data", error);
+  }
+}
+
+function showTab(tab, button) {
+  ["shop", "stock", "deals"].forEach(id => {
+    $(id).hidden = id !== tab;
+  });
+
+  document.querySelectorAll("nav button")
+    .forEach(b => b.classList.remove("active"));
+
+  button.classList.add("active");
+}
+
+function createButton(text, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function getStock(name, unit) {
+  return stock.find(item =>
+    normalize(item.name) === normalize(name) &&
+    item.unit === unit
+  );
+}
+
+function stockAmount(name, unit) {
+  const item = getStock(name, unit);
+  return item ? item.qty : 0;
+}
+
+function addStock(name, qty, unit, location) {
+  const existing = getStock(name, unit);
+
+  if (existing) {
+    existing.qty += qty;
+  } else {
+    stock.push({
+      name,
+      qty,
+      unit,
+      location
+    });
+  }
+
+  save();
+  render();
+}
+
+function registerStock() {
+  const name = $("stockName").value.trim();
+  const qty = Number($("stockQty").value);
+  const unit = $("stockUnit").value;
+  const location = $("location").value;
+
+  if (!name || !validQty(qty)) {
+    $("stockMessage").textContent =
+      "Skriv inn vare og gyldig antall.";
+    return;
+  }
+
+  addStock(name, qty, unit, location);
+
+  $("stockName").value = "";
+  $("stockMessage").textContent =
+    "✅ Lageret er oppdatert.";
+}
+
+function changeStock(index, difference) {
+  const item = stock[index];
+
+  if (!item) return;
+
+  item.qty = Math.max(
+    0,
+    Math.min(9999, item.qty + difference)
+  );
+
+  save();
+  render();
+}
+
+function checkAndAdd() {
+  const name = $("name").value.trim();
+  const qty = Number($("qty").value);
+  const unit = $("unit").value;
+  const person = $("person").value;
+  const store = $("store").value;
+  const rawPrice = $("price").value;
+  const price = rawPrice === ""
+    ? null : Number(rawPrice);
+
+  const notice = $("warning");
+  notice.replaceChildren();
+
+  if (!name || !validQty(qty)) {
+    notice.textContent =
+      "Oppgi varenavn og gyldig antall.";
+    return;
+  }
+
+  if (price !== null &&
+      (!Number.isFinite(price) ||
+       price < 0 || price > 100000)) {
+    notice.textContent = "Ugyldig pris.";
+    return;
+  }
+
+  const file = $("photo").files[0];
+
+  if (file &&
+      (!file.type.startsWith("image/") ||
+       file.size > 2000000)) {
+    notice.textContent =
+      "Velg et bilde under 2 MB.";
+    return;
+  }
+
+  const have = stockAmount(name, unit);
+
+  const listed = shopping
+    .filter(item =>
+      !item.bought &&
+      normalize(item.name) === normalize(name) &&
+      item.unit === unit
+    )
+    .reduce((sum, item) => sum + item.qty, 0);
+
+  const needed = Math.max(0, qty - have - listed);
+
+  function finish(image) {
+    function add(amount) {
+      if (amount <= 0) {
+        notice.textContent =
+          "✅ Dere har allerede nok.";
+        return;
+      }
+
+      shopping.push({
+        id: Date.now() + Math.random(),
+        name,
+        qty: amount,
+        unit,
+        person,
+        store,
+        price,
+        image,
+        bought: false,
+        transferred: false
+      });
+
+      $("name").value = "";
+      $("price").value = "";
+      $("photo").value = "";
+
+      notice.replaceChildren();
+      save();
+      render();
+    }
+
+    if (have > 0 || listed > 0) {
+      const box = document.createElement("div");
+      box.className = "warning";
+
+      const title = document.createElement("strong");
+      title.textContent =
+        "⚠️ Denne varen finnes allerede!";
+
+      const details = document.createElement("p");
+      details.textContent =
+        `Hjemme: ${have} ${unit}. ` +
+        `På handlelisten: ${listed} ${unit}. ` +
+        `Ønsket: ${qty} ${unit}.`;
+
+      const suggestion = document.createElement("p");
+      suggestion.textContent =
+        `Forslag: Kjøp ${needed} ${unit}.`;
+
+      const accept = createButton(
+        `Legg til ${needed}`,
+        () => add(needed)
+      );
+      accept.className = "primary";
+
+      const override = createButton(
+        `Legg til alle ${qty}`,
+        () => add(qty)
+      );
+
+      box.append(
+        title, details, suggestion,
+        accept, override
+      );
+
+      notice.append(box);
+    } else {
+      add(qty);
+    }
+  }
+
+  if (file) {
+    const reader = new FileReader();
+
+    reader.onload = () => finish(reader.result);
+
+    reader.onerror = () => {
+      notice.textContent =
+        "Kunne ikke lese bildet.";
+    };
+
+    reader.readAsDataURL(file);
+  } else {
+    finish(null);
+  }
+}
+
+function toggleBought(id, checked) {
+  const item = shopping.find(x => x.id === id);
+
+  if (!item || item.transferred) return;
+
+  item.bought = checked;
+  save();
+  render();
+}
+
+function transferItem(id) {
+  const item = shopping.find(x => x.id === id);
+
+  if (!item ||
+      !item.bought ||
+      item.transferred) return false;
+
+  const existing = getStock(item.name, item.unit);
+
+  addStock(
+    item.name,
+    item.qty,
+    item.unit,
+    existing ? existing.location : "Kjøkkenskap"
+  );
+
+  item.transferred = true;
+
+  save();
+  render();
+
+  return true;
+}
+
+function transferAll() {
+  const pending = shopping.filter(item =>
+    item.bought && !item.transferred
+  );
+
+  pending.forEach(item => transferItem(item.id));
+
+  $("shopMessage").textContent =
+    pending.length
+      ? `✅ ${pending.length} varelinjer lagt på lager.`
+      : "Ingen nye kjøpte varer å overføre.";
+}
+
+function removeItem(id) {
+  shopping = shopping.filter(item => item.id !== id);
+  save();
+  render();
+}
+
+function render() {
+  const list = $("shoppingItems");
+  list.replaceChildren();
+
+  shopping.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "item";
+
+    const title = document.createElement("strong");
+    title.textContent =
+      `${item.name} · ${item.qty} ${item.unit}`;
+
+    const details = document.createElement("p");
+    details.className = "small";
+    details.textContent =
+      `${item.person} · ${item.store}` +
+      (item.price === null
+        ? ""
+        : ` · ${money(item.price * item.qty)}`);
+
+    row.append(title, details);
+
+    if (item.image) {
+      const image = document.createElement("img");
+      image.src = item.image;
+      image.alt = item.name;
+      row.append(image);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const label = document.createElement("label");
+    label.style.margin = "0";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.style.width = "auto";
+    checkbox.checked = item.bought;
+    checkbox.disabled = item.transferred;
+
+    checkbox.addEventListener("change", () =>
+      toggleBought(item.id, checkbox.checked)
+    );
+
+    label.append(checkbox, " Kjøpt");
+    actions.append(label);
+
+    if (item.bought && !item.transferred) {
+      actions.append(createButton(
+        "📦 Legg på lager",
+        () => transferItem(item.id)
+      ));
+    }
+
+    if (item.transferred) {
+      const status = document.createElement("span");
+      status.textContent = "✅ På lager";
+      actions.append(status);
+    }
+
+    actions.append(createButton(
+      "Fjern",
+      () => removeItem(item.id)
+    ));
+
+    row.append(actions);
+    list.append(row);
+  });
+
+  if (!shopping.length) {
+    list.textContent = "Handlelisten er tom.";
+  }
+
+  const remaining = shopping.filter(x => !x.bought);
+
+  const total = remaining.reduce(
+    (sum, item) =>
+      sum + (item.price === null
+        ? 0 : item.price * item.qty),
+    0
+  );
+
+  $("total").textContent = money(total);
+
+  $("count").textContent =
+    `${remaining.length} varer gjenstår`;
+
+  const stockList = $("stockItems");
+  stockList.replaceChildren();
+
+  const search = normalize($("stockSearch").value);
+
+  stock.forEach((item, index) => {
+    if (!normalize(item.name).includes(search)) return;
+
+    const row = document.createElement("div");
+    row.className = "stock-row";
+
+    const info = document.createElement("div");
+    info.className = "stock-info";
+
+    const name = document.createElement("strong");
+    name.textContent =
+      `${item.name}: ${item.qty} ${item.unit}`;
+
+    const location = document.createElement("div");
+    location.className = "small";
+    location.textContent = item.location;
+
+    info.append(name, location);
+
+    row.append(
+      info,
+      createButton("−", () => changeStock(index, -1)),
+      createButton("+", () => changeStock(index, 1))
+    );
+
+    stockList.append(row);
+  });
+
+  if (!stockList.children.length) {
+    stockList.textContent = "Ingen varer funnet.";
+  }
+}
+
+const quickProducts = [
+  ["🥛 Melk", "Melk", "liter", "Kjøleskap"],
+  ["☕ Kaffe", "Kaffe", "poser", "Kjøkkenskap"],
+  ["🍞 Brød", "Brød", "stk", "Kjøkkenskap"],
+  ["🥚 Egg", "Egg", "stk", "Kjøleskap"],
+  ["🍝 Pasta", "Pasta", "pakker", "Kjøkkenskap"],
+  ["🍚 Ris", "Ris", "pakker", "Kjøkkenskap"]
+];
+
+quickProducts.forEach(([label, name, unit, location]) => {
+  $("quickButtons").append(
+    createButton(label, () => {
+      addStock(name, 1, unit, location);
+      $("stockMessage").textContent =
+        `✅ +1 ${name}`;
+    })
+  );
+});
+
+load();
+render();
+
+</script>
+
+</body>
+</html>
