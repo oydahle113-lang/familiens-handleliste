@@ -24,3 +24,9 @@ Bruk e-post/passord for en bruker i **Supabase → Authentication → Users**. D
 - Nøkkelen i `app.js` er en **publishable key**, ikke en secret key. RLS må være aktivert og riktig konfigurert på alle tabeller.
 - Den gamle lokale handlelisten i nettleseren migreres ikke automatisk.
 - Krever nettforbindelse for å hente/endre data. Service worker mellomlagrer bare appskallet.
+
+## Laveste tilbud ved registrering
+Skriv inn varenavn under Handle. Appen viser laveste gyldige tilbud fra familiens registrerte tilbud i Supabase. Velg butikk for a fylle inn pris. Dette er ikke livepriser fra butikkene. Sammenlign alltid merke og pakningsstorrelse.
+
+## Kassalapp-søk
+Skriv en vare under Handle og trykk Sjekk priser hos Kassalapp. Krever innlogging og publisert Edge Function `kassalapp-priser`, med `KASSALAPP_API_KEY` som Supabase secret. Produkttreff kan ha ulike merke/størrelser, og ikke alle API-felt er garantert. Bekreft pris og produkt før kjøp. API-nøkkelen skal aldri legges i app.js.
