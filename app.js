@@ -15,6 +15,7 @@
     pantry = [],
     offers = [],
     busy = false;
+  let selectedProduct = null;
   const btn = (text, fn) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -209,6 +210,33 @@
       members.find((x) => x.user_id === id)?.display_name || "Familiemedlem"
     );
   }
+  // Gjenkjenner mulig tilsvarende vare, men slår aldri automatisk sammen merker.
+  function category(name) {
+    const words = norm(name).replace(/[^a-z0-9æøå]+/g, " ").split(" ");
+    if (words.includes("egg")) return "egg";
+    if (words.some(w => w.startsWith("lettmelk"))) return "lettmelk";
+    if (words.includes("melk")) return "melk";
+    return null;
+  }
+  function similarStock(name, unit) {
+    const type = category(name);
+    return type ? pantry.filter(x => Number(x.quantity) > 0 && category(x.name) === type &&
+      !(norm(x.name) === norm(name) && x.unit === unit)) : [];
+  }
+  function safeImage(value) {
+    const raw = typeof value === "string" ? value : value?.url || value?.src || "";
+    try { const url = new window.URL(raw); return url.protocol === "https:" ? url.href : null; }
+    catch { return null; }
+  }
+  function imageNode(url, name) {
+    const img = document.createElement("img");
+    img.alt = "Produktbilde av " + name;
+    img.loading = "lazy";
+    img.style.cssText = "width:76px;height:76px;object-fit:contain;float:left;margin:0 12px 8px 0;border-radius:8px;background:#eef3ee";
+    img.src = safeImage(url) || "./icon.svg";
+    img.addEventListener("error", () => { img.onerror = null; img.src = "./icon.svg"; });
+    return img;
+  }
   function stockOf(name, unit) {
     return pantry
       .filter((x) => norm(x.name) === norm(name) && x.unit === unit)
@@ -383,6 +411,7 @@
           }),
         ),
       );
+      if (x.image_url) { row.prepend(imageNode(x.image_url, x.name)); row.style.display = "flow-root"; }
       row.append(title, sub, actions);
       list.append(row);
     });
@@ -554,6 +583,8 @@
         notice.textContent = "Oppgi vare, gyldig antall og pris.";
         return;
       }
+      const chosen = selectedProduct && norm(selectedProduct.name) === norm(name) ? selectedProduct : null;
+      const possible = similarStock(name, unit);
       const have = stockOf(name, unit),
         listed = shopping
           .filter(
@@ -576,14 +607,17 @@
             store: $("store").value,
             price,
             added_by: user.id,
+            image_url: chosen?.image_url || null,
+            product_ean: chosen?.ean || null,
           }),
         );
         $("name").value = "";
+        selectedProduct = null;
         $("price").value = "";
         notice.replaceChildren();
         await refresh();
       };
-      if (have || listed) {
+      if (have || listed || possible.length) {
         const box = document.createElement("div");
         box.className = "notice";
         const text = document.createElement("p");
@@ -601,6 +635,13 @@
           ". Forslag: kjøp " +
           need +
           ".";
+        if (possible.length) {
+          const maybe = document.createElement("p");
+          maybe.textContent = "⚠️ Mulig tilsvarende vare hjemme: " + possible.map(x =>
+            x.name + " (" + x.quantity + " " + x.unit + ")").join(", ") +
+            ". Sjekk pakningsstørrelse og faktisk antall. Ulike enheter trekkes ikke automatisk fra.";
+          box.append(maybe);
+        }
         box.append(
           text,
           btn("Legg til " + need, () => run(() => save(need))),
@@ -795,6 +836,7 @@
           const pick = btn("Bruk pris " + kr(prices[0].value), () => {
             $("name").value = name;
             $("price").value = prices[0].value;
+            selectedProduct = {name, image_url: safeImage(product.image), ean: product.ean || null};
             const allowed = Array.from($("store").options).find(
               (o) => norm(o.value) === norm(prices[0].store),
             );
@@ -817,7 +859,10 @@
   }
   $("shopStoreFilter")?.addEventListener("change", render);
   $("livePrice").addEventListener("click", () => run(lookupKassalapp));
-  $("name").addEventListener("input", showBestOffer);
+  $("name").addEventListener("input", () => {
+    if (selectedProduct && norm(selectedProduct.name) !== norm($("name").value)) selectedProduct = null;
+    showBestOffer();
+  });
   $("search").addEventListener("input", render);
   $("offerSearch").addEventListener("input", render);
   $("transferAll").addEventListener("click", () =>
