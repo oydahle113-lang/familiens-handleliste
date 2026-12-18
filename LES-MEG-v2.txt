@@ -1,0 +1,25 @@
+# Familiens handleliste 2.0 - første fungerende oppdatering
+
+Dette er en trinnvis oppdatering av eksisterende familieapp, IKKE full implementering av hele versjon 2.0.
+
+## Inkludert nå
+- Produktbilder fra Kassalapp (forutsatt at bildeadressen kan lastes av nettleseren).
+- Pristreff sortert etter stigende registrert produktpris (ikke en rettferdig enhetsprissammenligning mellom ulike varer).
+- Rediger eksisterende varer: navn, antall, pris og butikk.
+- Filtrer felles handleliste etter butikk.
+- Korriger faktisk beholdning i matlageret.
+- Eksisterende innlogging, tilbudsregistrering og felles handleliste beholdes.
+
+## Ikke inkludert ennå
+- Personlige lister, kjøpshistorikk, Smart handletur, automatiske personlige tilbud.
+  Dette krever databasemigrering og Supabase RLS før funksjonene kan gjøres tilgjengelige.
+- Fullstendig funksjonstest mot aktiv Supabase-installasjon er ikke gjennomført.
+
+## Oppdater GitHub Pages
+1. Ta sikkerhetskopi av eksisterende `app.js` og `index.html`.
+2. Last opp disse to filene til roten av repositoriet, med nøyaktig navn.
+3. Behold Supabase-nøkkel i Edge Function, ikke i JavaScript.
+4. Vent til GitHub Pages er publisert, oppdater siden med Ctrl+Shift+R.
+5. Test innlogging, prissøk/bilder, redigering, butikkfilter og faktisk lagerantall.
+
+Endringene bruker eksisterende tabeller, ingen SQL-migrering nødvendig for denne leveransen.

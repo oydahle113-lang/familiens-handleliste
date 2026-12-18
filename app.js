@@ -260,10 +260,73 @@
     );
     await refresh();
   }
+  // Redigering av varer i den delte listen.
+  async function editItem(x) {
+    const name = prompt("Varenavn", x.name);
+    if (name === null) return;
+    if (!name.trim()) {
+      msg("Varenavn kan ikke være tomt.");
+      return;
+    }
+    const quantityText = prompt("Antall", String(x.quantity));
+    if (quantityText === null) return;
+    const quantity = Number(quantityText.replace(",", "."));
+    if (!valid(quantity)) {
+      msg("Ugyldig antall.");
+      return;
+    }
+    const priceText = prompt(
+      "Pris per enhet (tomt = ukjent)",
+      x.price == null ? "" : String(x.price),
+    );
+    if (priceText === null) return;
+    const price =
+      priceText.trim() === "" ? null : Number(priceText.replace(",", "."));
+    if (price !== null && (!Number.isFinite(price) || price < 0)) {
+      msg("Ugyldig pris.");
+      return;
+    }
+    const store = prompt("Butikk", x.store || "");
+    if (store === null) return;
+    check(
+      await db
+        .from("shopping_items")
+        .update({ name: name.trim(), quantity, price, store: store.trim() })
+        .eq("id", x.id)
+        .eq("family_id", family.id),
+    );
+    await refresh();
+    msg("✅ Varen er oppdatert.");
+  }
+  async function correctStock(x) {
+    const answer = prompt(
+      "Faktisk beholdning av " + x.name + " (" + x.unit + ")",
+      String(x.quantity),
+    );
+    if (answer === null) return;
+    const quantity = Number(answer.replace(",", "."));
+    if (!Number.isFinite(quantity) || quantity < 0 || quantity > 9999) {
+      msg("Ugyldig beholdning.");
+      return;
+    }
+    check(
+      await db
+        .from("pantry_items")
+        .update({ quantity, updated_at: new Date().toISOString() })
+        .eq("id", x.id)
+        .eq("family_id", family.id),
+    );
+    await refresh();
+    msg("✅ Faktisk beholdning er oppdatert.");
+  }
   function render() {
     const list = $("items");
     list.replaceChildren();
-    shopping.forEach((x) => {
+    const storeFilter = $("shopStoreFilter")?.value || "";
+    const visibleShopping = shopping.filter(
+      (x) => !storeFilter || (x.store || "") === storeFilter,
+    );
+    visibleShopping.forEach((x) => {
       const row = document.createElement("div");
       row.className = "row";
       const title = document.createElement("strong");
@@ -300,7 +363,10 @@
         }),
       );
       label.append(cb, document.createTextNode(" Kjøpt"));
-      actions.append(label);
+      actions.append(
+        label,
+        btn("✏️ Rediger", () => run(() => editItem(x))),
+      );
       if (x.purchased && !x.transferred)
         actions.append(btn("📦 Legg på lager", () => run(() => transfer(x))));
       actions.append(
@@ -320,7 +386,21 @@
       row.append(title, sub, actions);
       list.append(row);
     });
-    if (!shopping.length) list.textContent = "Handlelisten er tom.";
+    if (!visibleShopping.length)
+      list.textContent = "Ingen varer for valgt butikk.";
+    const storeSelect = $("shopStoreFilter");
+    if (storeSelect) {
+      const chosen = storeSelect.value;
+      storeSelect.replaceChildren(new Option("Alle butikker", ""));
+      [...new Set(shopping.map((x) => x.store).filter(Boolean))]
+        .sort()
+        .forEach((v) => storeSelect.add(new Option(v, v)));
+      storeSelect.value = [...storeSelect.options].some(
+        (o) => o.value === chosen,
+      )
+        ? chosen
+        : "";
+    }
     const remaining = shopping.filter((x) => !x.purchased);
     $("count").textContent = remaining.length + " varelinjer gjenstår";
     $("total").textContent = kr(
@@ -361,6 +441,9 @@
             }),
           ),
         ),
+      );
+      actions.append(
+        btn("📋 Faktisk antall", () => run(() => correctStock(x))),
       );
       row.append(t, sub, actions);
       sl.append(row);
@@ -485,17 +568,15 @@
           return;
         }
         check(
-          await db
-            .from("shopping_items")
-            .insert({
-              family_id: family.id,
-              name,
-              quantity: amount,
-              unit,
-              store: $("store").value,
-              price,
-              added_by: user.id,
-            }),
+          await db.from("shopping_items").insert({
+            family_id: family.id,
+            name,
+            quantity: amount,
+            unit,
+            store: $("store").value,
+            price,
+            added_by: user.id,
+          }),
         );
         $("name").value = "";
         $("price").value = "";
@@ -608,7 +689,16 @@
         "Velg riktig merke og pakningsstørrelse. Ulike produkter kan ikke sammenlignes direkte. Prisene er fra Kassalapp og kan avvike i butikk.";
       box.append(intro);
       let count = 0;
-      for (const item of raw.slice(0, 30)) {
+      const ordered = [...raw].sort((a, b) => {
+        const price = (item) => Number((item.product || item).current_price);
+        const x = (a.product || a).current_price,
+          y = (b.product || b).current_price;
+        return (
+          (x == null || !Number.isFinite(price(a)) ? Infinity : price(a)) -
+          (y == null || !Number.isFinite(price(b)) ? Infinity : price(b))
+        );
+      });
+      for (const item of ordered.slice(0, 30)) {
         const product = item.product || item;
         const name = String(
           product.name ||
@@ -682,7 +772,11 @@
               img.referrerPolicy = "no-referrer";
               img.style.cssText =
                 "width:84px;height:84px;object-fit:contain;float:left;margin:0 14px 10px 0;border-radius:8px;background:#f8faf8";
-              img.addEventListener("error", () => img.remove());
+              img.addEventListener("error", () => {
+                img.removeAttribute("src");
+                img.alt = "Bilde utilgjengelig";
+                img.style.background = "#edf2ee";
+              });
               row.prepend(img);
               row.style.display = "flow-root";
             }
@@ -721,6 +815,7 @@
         ". Kontroller Edge Function-logger og innlogging.";
     }
   }
+  $("shopStoreFilter")?.addEventListener("change", render);
   $("livePrice").addEventListener("click", () => run(lookupKassalapp));
   $("name").addEventListener("input", showBestOffer);
   $("search").addEventListener("input", render);
@@ -756,19 +851,17 @@
         return;
       }
       check(
-        await db
-          .from("product_offers")
-          .insert({
-            family_id: family.id,
-            product_name: name,
-            brand: $("offerBrand").value.trim() || null,
-            package_size: $("offerSize").value.trim() || null,
-            store: $("offerStore").value,
-            offer_price: price,
-            valid_from: from,
-            valid_until: until,
-            source_url: source || null,
-          }),
+        await db.from("product_offers").insert({
+          family_id: family.id,
+          product_name: name,
+          brand: $("offerBrand").value.trim() || null,
+          package_size: $("offerSize").value.trim() || null,
+          store: $("offerStore").value,
+          offer_price: price,
+          valid_from: from,
+          valid_until: until,
+          source_url: source || null,
+        }),
       );
       $("offerName").value = "";
       $("offerPrice").value = "";
