@@ -762,7 +762,7 @@
               : "";
         if (typeof imageValue === "string") {
           try {
-            const imageUrl = new URL(imageValue);
+            const imageUrl = new window.URL(imageValue);
             if (imageUrl.protocol === "https:") {
               const img = document.createElement("img");
               img.src = imageUrl.href;
