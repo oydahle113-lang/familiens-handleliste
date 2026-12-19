@@ -1,0 +1,9 @@
+FRYSEROVERSIKT FASE 2
+
+1. Ta sikkerhetskopi av GitHub og Supabase.
+2. Kjor 02-frysernavn.sql i Supabase SQL Editor.
+3. Last opp app.js og index.html til GitHub og erstatt eksisterende filer.
+4. Test Lager: opprett Fryser 4 med plassering Utebod, registrer en testvare, endre navnet og kontroller at varen fortsatt vises.
+5. Sletting av et oppbevaringssted med varer er blokkert.
+
+Merknad: Stedene har unik ID i storage_locations, mens eksisterende pantry_items fremdeles knyttes via location-tekst. Navneendring oppdaterer varetekstene, men er ikke en database-transaksjon. Senere migrering til location_id anbefales.

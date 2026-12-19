@@ -14,6 +14,7 @@
     shopping = [],
     pantry = [],
     offers = [],
+    locations = [],
     busy = false;
   let selectedProduct = null;
   const btn = (text, fn) => {
@@ -147,6 +148,11 @@
       if (![...locSelect.options].some(o => o.value === v)) locSelect.add(new Option(v, v));
     });
     offers = check(o);
+    const locationResult = await db.from("storage_locations").select("*").eq("family_id",family.id).order("name");
+    locations = check(locationResult);
+    locations.forEach(loc => {
+      if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
+    });
     render();
   }
   function showBestOffer() {
@@ -477,6 +483,20 @@
         0,
       ),
     );
+    const manager = $("locationManager");
+    if (manager) {
+      manager.replaceChildren();
+      locations.forEach(loc => {
+        const row = document.createElement("div"); row.className="row";
+        const label = document.createElement("strong");
+        label.textContent = loc.name + (loc.place ? " · " + loc.place : "") + " (" + loc.kind + ")";
+        row.append(label);
+        const actions = document.createElement("div"); actions.className="actions";
+        actions.append(btn("✏️ Endre",()=>run(()=>editLocation(loc))));
+        actions.append(btn("🗑️ Slett",()=>run(()=>deleteLocation(loc))));
+        row.append(actions); manager.append(row);
+      });
+    }
     const sl = $("stockItems");
     sl.replaceChildren();
     const selectedLocation = $("freezerFilter")?.value || "";
@@ -700,17 +720,36 @@
       } else await save(qty);
     }),
   );
-  // Navngitte frysere lagres som plassering på hver enkelt vare.
-  $("newFreezer")?.addEventListener("click", () => {
-    const name = window.prompt("Navn på ny fryser eller oppbevaringssted (f.eks. Fryser 2)");
+  async function createLocation() {
+    const name = window.prompt("Navn (f.eks. Fryser 2 eller Stor fryseboks)");
     if (name === null) return;
     const value = name.trim();
-    if (!value || value.length > 60) { msg("Skriv et navn på 1–60 tegn."); return; }
-    const select = $("loc");
-    if (![...select.options].some(o => o.value.toLowerCase() === value.toLowerCase())) select.add(new Option(value, value));
-    select.value = value;
-    msg("✅ Oppbevaringssted valgt. Registrer en vare for å lagre plasseringen.");
-  });
+    if (!value || value.length > 60) { msg("Navnet må ha 1–60 tegn."); return; }
+    const place = window.prompt("Hvor står den? (f.eks. Bod, Kjøkken, Utebod)", "");
+    if (place === null) return;
+    const kind = window.prompt("Type (Fryser, Kjøleskap, Skap, Annet)", "Fryser");
+    if (kind === null) return;
+    check(await db.from("storage_locations").insert({family_id:family.id,name:value,place:place.trim(),kind:kind.trim() || "Annet"}));
+    await refresh(); $("loc").value=value; msg("✅ Oppbevaringssted opprettet.");
+  }
+  async function editLocation(loc) {
+    const name=window.prompt("Nytt navn",loc.name); if(name===null)return;
+    const value=name.trim(); if(!value || value.length>60){msg("Ugyldig navn.");return;}
+    const place=window.prompt("Plassering",loc.place || ""); if(place===null)return;
+    // Oppdater vareplasseringer først. Hvis en oppdatering feiler, vis feil og stopp.
+    if(value!==loc.name) check(await db.from("pantry_items").update({location:value})
+      .eq("family_id",family.id).eq("location",loc.name));
+    check(await db.from("storage_locations").update({name:value,place:place.trim()})
+      .eq("id",loc.id).eq("family_id",family.id));
+    await refresh(); msg("✅ Navn og plassering er oppdatert.");
+  }
+  async function deleteLocation(loc) {
+    if(pantry.some(x=>x.location===loc.name)) { msg("⚠️ Flytt eller slett varene før oppbevaringsstedet fjernes."); return; }
+    if(!window.confirm("Slette oppbevaringsstedet «"+loc.name+"»?"))return;
+    check(await db.from("storage_locations").delete().eq("id",loc.id).eq("family_id",family.id));
+    await refresh(); msg("✅ Oppbevaringssted slettet.");
+  }
+  $("newFreezer")?.addEventListener("click",()=>run(createLocation));
   $("stockAdd").addEventListener("click", () =>
     run(async () => {
       const name = $("sname").value.trim(),
