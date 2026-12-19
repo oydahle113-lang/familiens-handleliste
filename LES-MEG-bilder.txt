@@ -1,0 +1,9 @@
+BILDER I MATLAGER - INSTALLASJON
+1. Ta sikkerhetskopi av GitHub og eksporter viktige tabeller fra Supabase.
+2. Supabase SQL Editor: kjor 04-bilder-matlager.sql. Hvis feil, stopp. Ikke last opp appfilene enna.
+3. Kontroller at Storage > Buckets > family-images er PRIVATE, og at Data API fortsatt eksponerer pantry_items og freezer_packages.
+4. Erstatt app.js og index.html i GitHub, Commit changes. Oppdater nettsiden med Ctrl+Shift+R.
+5. Test: Lag en testvare med JPG/PNG/WebP under 4 MB og se miniatyrbildet. Test en enkeltpakke. Test overforing fra en kjopt vare med Kassalapp-bilde.
+6. Ikke bruk viktige varer for forste test. Ingen eksisterende lagervarer skal slettes.
+
+BEGRENSNINGER: Bildeopplasting krever autentisert familiemedlem. Mobilkamera/galleri avhenger av mobilens filvelger. Bilder fjernet fra en vare frakobles, men gamle bildefiler slettes ikke automatisk fra Storage. Eksterne Kassalapp-bilder kan bli utilgjengelige. SQL forutsetter family_members.user_id og family_id. Funksjonen er syntakskontrollert, ikke testet mot aktiv Supabase.

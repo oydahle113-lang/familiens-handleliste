@@ -254,7 +254,55 @@
       .filter((x) => norm(x.name) === norm(name) && x.unit === unit)
       .reduce((s, x) => s + Number(x.quantity), 0);
   }
-  async function addStock(name, quantity, unit, location) {
+  const imageCache = new Map();
+  async function imageFor(record) {
+    if (record.image_path) {
+      const cached = imageCache.get(record.image_path);
+      if (cached && cached.expires > Date.now()) return cached.url;
+      const res = await db.storage.from("family-images").createSignedUrl(record.image_path, 3600);
+      if (res.error) return safeImage(record.image_url);
+      imageCache.set(record.image_path, {url:res.data.signedUrl, expires:Date.now()+45*60000});
+      return res.data.signedUrl;
+    }
+    return safeImage(record.image_url);
+  }
+  async function uploadPhoto(file) {
+    if (!file) return null;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 4*1024*1024 || !file.size)
+      throw Error("Velg JPG, PNG eller WebP under 4 MB.");
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${family.id}/${crypto.randomUUID()}.${ext}`;
+    check(await db.storage.from("family-images").upload(path,file,{contentType:file.type,upsert:false}));
+    return path;
+  }
+  async function setPhoto(table, record, file) {
+    const path = await uploadPhoto(file);
+    if (!path) return;
+    try {
+      check(await db.from(table).update({image_path:path}).eq("id",record.id).eq("family_id",family.id));
+    } catch(e) { await db.storage.from("family-images").remove([path]); throw e; }
+    imageCache.delete(record.image_path);
+    if (table === "pantry_items") await refresh(); else await loadPackages();
+    msg("✅ Bildet er lagret.");
+  }
+  function photoControls(table,record) {
+    const wrap=document.createElement("span");
+    const input=document.createElement("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";
+    input.style.display="none";
+    input.addEventListener("change",()=>run(async()=>{if(input.files?.[0])await setPhoto(table,record,input.files[0]);input.value="";}));
+    wrap.append(btn("📷 Legg til / bytt bilde",()=>input.click()),input);
+    if (record.image_path || record.image_url) wrap.append(btn("Fjern bilde",()=>run(async()=>{
+      if(!confirm("Fjerne bildet fra varen?"))return;
+      check(await db.from(table).update({image_path:null,...(table==="pantry_items"?{image_url:null}:{})}).eq("id",record.id).eq("family_id",family.id));
+      if(table==="pantry_items")await refresh();else await loadPackages();
+    })));
+    return wrap;
+  }
+  async function showPhoto(row,record) {
+    const url=await imageFor(record);
+    if (url) {row.prepend(imageNode(url,record.name));row.style.display="flow-root";}
+  }
+  async function addStock(name, quantity, unit, location, imageUrl = null, imagePath = null) {
     const existing = pantry.find(
       (x) =>
         norm(x.name) === norm(name) &&
@@ -276,7 +324,7 @@
       check(
         await db
           .from("pantry_items")
-          .insert({ family_id: family.id, name, quantity, unit, location }),
+          .insert({ family_id: family.id, name, quantity, unit, location, image_url:imageUrl, image_path:imagePath }),
       );
     await refresh();
   }
@@ -290,6 +338,7 @@
       Number(x.quantity),
       x.unit,
       existing?.location || "Kjøkkenskap",
+      safeImage(x.image_url),
     );
     check(
       await db
@@ -456,7 +505,8 @@
       const del=btn("🗑️ Slett pakke",()=>run(async()=>{
         if(!confirm(`Slette pakken ${x.name} (${x.weight_kg} kg) fra ${x.location}?`))return;
         check(await db.from("freezer_packages").delete().eq("id",x.id).eq("family_id",family.id));await loadPackages();
-      }));row.append(label,sub,del);box.append(row);
+      }));row.append(label,sub,del,photoControls("freezer_packages",x));box.append(row);
+      showPhoto(row,x).catch(console.warn);
     });
     if(!matches.length)box.textContent="Ingen pakker funnet.";
   }
@@ -465,7 +515,10 @@
     const weight=Number($("packageWeight").value.replace(",","."));
     const date=$("packageDate").value, location=$("packageLocation").value;
     if(!name||name.length>150||!Number.isFinite(weight)||weight<=0||weight>10000||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!location){msg("Fyll inn navn, positiv vekt, dato og plassering.");return;}
-    check(await db.from("freezer_packages").insert({family_id:family.id,name,weight_kg:weight,frozen_on:date,location}));
+    const path=await uploadPhoto($("packagePhoto").files?.[0]);
+    try {check(await db.from("freezer_packages").insert({family_id:family.id,name,weight_kg:weight,frozen_on:date,location,image_path:path}));}
+    catch(e) {if(path)await db.storage.from("family-images").remove([path]);throw e;}
+    $("packagePhoto").value="";
     $("packageName").value="";$("packageWeight").value="";
     await loadPackages();msg("✅ Enkeltpakken er registrert.");
   }));
@@ -632,8 +685,10 @@
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
         btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
       );
+      actions.append(photoControls("pantry_items",x));
       row.append(t, sub, actions);
       sl.append(row);
+      showPhoto(row,x).catch(console.warn);
     });
     if (!sl.children.length) sl.textContent = "Ingen varer funnet.";
     const ol = $("offers");
@@ -848,7 +903,11 @@
         msg("Oppgi vare og gyldig antall.");
         return;
       }
-      await addStock(name, qty, $("sunit").value, $("loc").value);
+      const file=$("stockPhoto").files?.[0];
+      const path=await uploadPhoto(file);
+      try {await addStock(name, qty, $("sunit").value, $("loc").value, null, path);}
+      catch(e) {if(path)await db.storage.from("family-images").remove([path]);throw e;}
+      $("stockPhoto").value="";
       $("sname").value = "";
       msg("✅ Lageret er oppdatert.");
     }),
