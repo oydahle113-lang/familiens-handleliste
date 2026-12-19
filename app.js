@@ -142,6 +142,10 @@
     ]);
     shopping = check(s);
     pantry = check(p);
+    const locSelect = $("loc");
+    [...new Set(pantry.map(x => x.location).filter(Boolean))].forEach(v => {
+      if (![...locSelect.options].some(o => o.value === v)) locSelect.add(new Option(v, v));
+    });
     offers = check(o);
     render();
   }
@@ -475,7 +479,16 @@
     );
     const sl = $("stockItems");
     sl.replaceChildren();
+    const selectedLocation = $("freezerFilter")?.value || "";
+    const locationSelect = $("freezerFilter");
+    if (locationSelect) {
+      locationSelect.replaceChildren(new Option("Alle oppbevaringssteder", ""));
+      [...new Set(pantry.map(x => x.location).filter(Boolean))].sort()
+        .forEach(v => locationSelect.add(new Option(v, v)));
+      locationSelect.value = selectedLocation;
+    }
     pantry.forEach((x) => {
+      if (selectedLocation && x.location !== selectedLocation) return;
       if (!norm(x.name).includes(norm($("search").value))) return;
       const row = document.createElement("div");
       row.className = "row";
@@ -687,6 +700,17 @@
       } else await save(qty);
     }),
   );
+  // Navngitte frysere lagres som plassering på hver enkelt vare.
+  $("newFreezer")?.addEventListener("click", () => {
+    const name = window.prompt("Navn på ny fryser eller oppbevaringssted (f.eks. Fryser 2)");
+    if (name === null) return;
+    const value = name.trim();
+    if (!value || value.length > 60) { msg("Skriv et navn på 1–60 tegn."); return; }
+    const select = $("loc");
+    if (![...select.options].some(o => o.value.toLowerCase() === value.toLowerCase())) select.add(new Option(value, value));
+    select.value = value;
+    msg("✅ Oppbevaringssted valgt. Registrer en vare for å lagre plasseringen.");
+  });
   $("stockAdd").addEventListener("click", () =>
     run(async () => {
       const name = $("sname").value.trim(),
@@ -898,6 +922,7 @@
     if (selectedProduct && norm(selectedProduct.name) !== norm($("name").value)) selectedProduct = null;
     showBestOffer();
   });
+  $("freezerFilter")?.addEventListener("change", render);
   $("search").addEventListener("input", render);
   $("offerSearch").addEventListener("input", render);
   $("transferAll").addEventListener("click", () =>

@@ -1,0 +1,11 @@
+FRYSEROVERSIKT - FASE 1
+
+Denne oppdateringen bruker eksisterende location-felt i pantry_items. Ingen SQL kreves.
+
+1. Ta sikkerhetskopi av GitHub-filene.
+2. Erstatt app.js og index.html i GitHub.
+3. Test Lager: velg Fryser 1, registrer en testvare, filtrer på Fryser 1.
+4. Test Legg til eget oppbevaringssted, registrer en vare der og oppdater siden.
+5. Sletting og Angre fra forrige versjon beholdes.
+
+Begrensning: Oppbevaringssted blir lagret når en vare registreres. Separate frysepakker, fangstdato, vekt per pakke og mobilbilder krever en senere databaseutvidelse.
