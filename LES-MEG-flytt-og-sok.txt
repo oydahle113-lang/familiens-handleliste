@@ -1,0 +1,10 @@
+Familiens handleliste - flytt hele varer og sok i lageret
+
+1. Ta sikkerhetskopi av dagens GitHub-prosjekt.
+2. Last opp app.js og index.html fra denne pakken til hovedmappen i GitHub-prosjektet. Erstatt de gamle filene og velg Commit changes.
+3. Vent pa GitHub Pages og oppdater appen (Ctrl+Shift+R).
+4. Under Lager: bruk sokefeltet for varenavn eller plassering, og Vis oppbevaringssted for a avgrense soket. Antall varelinjer vises.
+5. Trykk Flytt hele varen pa en lagervare, skriv nummeret for ny plassering, bekreft. Hele mengden flyttes, uten a endre antallet.
+6. Kontroller ved a filtrere pa ny plassering.
+
+Ingen ny SQL er nodvendig. Denne versjonen bruker eksisterende tekstfelt pantry_items.location. Hvis to oppbevaringssteder har identisk navn, kan de ikke skilles i vareoversikten. Endringer er syntakskontrollert, men ma testes i din aktive Supabase.

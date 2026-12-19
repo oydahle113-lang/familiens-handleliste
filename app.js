@@ -391,6 +391,26 @@
       area.append(info, undo);
       pendingDelete = { id: x.id, timer: setTimeout(clearUndo, 30000) };
     }
+  async function moveStock(item) {
+    const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))]
+      .filter(name => name !== item.location).sort((a,b) => a.localeCompare(b, "nb"));
+    if (!choices.length) { alert("Opprett et annet oppbevaringssted først."); return; }
+    const message = `Flytt hele ${item.name} (${item.quantity} ${item.unit}) fra ${item.location || "ukjent sted"} til:\n` +
+      choices.map((name, i) => `${i + 1}. ${name}${locations.find(l => l.name === name)?.place ? " (" + locations.find(l => l.name === name).place + ")" : ""}`).join("\n") +
+      "\n\nSkriv nummeret på nytt oppbevaringssted:";
+    const answer = prompt(message);
+    if (answer === null) return;
+    if (!/^\d+$/.test(answer.trim()) || Number(answer) < 1 || Number(answer) > choices.length) {
+      alert("Ugyldig valg. Ingen vare er flyttet."); return;
+    }
+    const destination = choices[Number(answer) - 1];
+    if (!confirm(`Flytte hele ${item.name} (${item.quantity} ${item.unit}) til ${destination}?`)) return;
+    check(await db.from("pantry_items").update({ location: destination, updated_at: new Date().toISOString() })
+      .eq("id", item.id).eq("family_id", family.id));
+    await refresh();
+    alert(`${item.name} er flyttet til ${destination}.`);
+  }
+
   function render() {
     const list = $("items");
     list.replaceChildren();
@@ -507,9 +527,13 @@
         .forEach(v => locationSelect.add(new Option(v, v)));
       locationSelect.value = selectedLocation;
     }
-    pantry.forEach((x) => {
-      if (selectedLocation && x.location !== selectedLocation) return;
-      if (!norm(x.name).includes(norm($("search").value))) return;
+    const matching = pantry.filter((x) =>
+      (!selectedLocation || x.location === selectedLocation) &&
+      norm([x.name, x.location, locations.find(l => l.name === x.location)?.place || ""].join(" ")).includes(norm($("search").value))
+    );
+    const summary = $("stockSummary");
+    if (summary) summary.textContent = `${matching.length} varelinjer vises av ${pantry.length} på lageret`;
+    matching.forEach((x) => {
       const row = document.createElement("div");
       row.className = "row";
       const t = document.createElement("strong");
@@ -539,6 +563,7 @@
         ),
       );
       actions.append(
+        btn("📦 Flytt hele varen", () => run(() => moveStock(x))),
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
         btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
       );
