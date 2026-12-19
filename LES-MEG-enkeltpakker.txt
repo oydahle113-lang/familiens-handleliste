@@ -1,0 +1,8 @@
+ENKELTPAKKER - INSTALLASJON
+1. Ta sikkerhetskopi av GitHub-filene og eksporter viktige Supabase-data.
+2. Kjor 03-enkeltpakker.sql i Supabase SQL Editor. Dersom SQL gir feil, stopp og send feilmeldingen. Ikke last opp appfilene enna.
+3. Supabase > Integrations > Data API > Settings > Exposed tables: aktiver public.freezer_packages og Save. Behold RLS pa.
+4. Last opp app.js og index.html til GitHub-prosjektets rotmappe. Commit changes.
+5. Oppdater appen (Ctrl+Shift+R). Lager > Enkeltpakker i fryser: registrer testpakke med navn, vekt i kg, dato og sted.
+6. Kontroller pakkeoversikt og sok. Enkeltpakker er forelopig en egen oversikt og teller ikke med i vanlig lagerbeholdning.
+NB: SQL antar at public.family_members har kolonnene family_id og user_id. Kontroller ved SQL-feil. Pakker kan slettes med bekreftelse, men har ikke angreknapp. Bilder og flytting av enkeltpakker er ikke med i denne fasen.

@@ -150,6 +150,8 @@
     offers = check(o);
     const locationResult = await db.from("storage_locations").select("*").eq("family_id",family.id).order("name");
     locations = check(locationResult);
+    refreshPackageLocations();
+    await loadPackages();
     locations.forEach(loc => {
       if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
     });
@@ -428,6 +430,52 @@
     msg(`✅ ${item.name} er flyttet til ${destination}.`);
   }
 
+  let freezerPackages = [];
+  async function loadPackages() {
+    const result = await db.from("freezer_packages").select("*").eq("family_id",family.id).order("frozen_on",{ascending:false});
+    if (result.error) { freezerPackages = []; const box=$("packageStatus"); if(box) box.textContent="Pakker kan ikke hentes. Kontroller SQL og Data API: " + result.error.message; return; }
+    freezerPackages = result.data || [];
+    const box=$("packageStatus"); if(box) box.textContent="";
+    renderPackages();
+  }
+  function renderPackages() {
+    const box=$("packageList"); if(!box)return;
+    box.replaceChildren();
+    const q=norm($("packageSearch").value);
+    const place=$("packageFilter").value;
+    const all=[...new Set([...locations.map(x=>x.name),...freezerPackages.map(x=>x.location),"Fryser 1","Fryser 2","Fryser 3"])].filter(Boolean);
+    const filter=$("packageFilter"), old=filter.value;
+    filter.replaceChildren(new Option("Alle steder",""));all.sort().forEach(x=>filter.add(new Option(x,x)));filter.value=old;
+    const matches=freezerPackages.filter(x=>(!place||x.location===place)&&norm(x.name+" "+x.location).includes(q));
+    const total=matches.reduce((sum,x)=>sum+Number(x.weight_kg),0);
+    $("packageTotal").textContent=`${matches.length} pakker, totalt ${total.toLocaleString("nb-NO",{maximumFractionDigits:3})} kg`;
+    matches.forEach(x=>{
+      const row=document.createElement("div");row.className="row";
+      const label=document.createElement("strong");label.textContent=`${x.name} · ${Number(x.weight_kg).toLocaleString("nb-NO")} kg`;
+      const sub=document.createElement("div");sub.className="muted";sub.textContent=`${x.location} · Innfryst: ${x.frozen_on}`;
+      const del=btn("🗑️ Slett pakke",()=>run(async()=>{
+        if(!confirm(`Slette pakken ${x.name} (${x.weight_kg} kg) fra ${x.location}?`))return;
+        check(await db.from("freezer_packages").delete().eq("id",x.id).eq("family_id",family.id));await loadPackages();
+      }));row.append(label,sub,del);box.append(row);
+    });
+    if(!matches.length)box.textContent="Ingen pakker funnet.";
+  }
+  $("packageAdd").addEventListener("click",()=>run(async()=>{
+    const name=$("packageName").value.trim();
+    const weight=Number($("packageWeight").value.replace(",","."));
+    const date=$("packageDate").value, location=$("packageLocation").value;
+    if(!name||name.length>150||!Number.isFinite(weight)||weight<=0||weight>10000||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!location){msg("Fyll inn navn, positiv vekt, dato og plassering.");return;}
+    check(await db.from("freezer_packages").insert({family_id:family.id,name,weight_kg:weight,frozen_on:date,location}));
+    $("packageName").value="";$("packageWeight").value="";
+    await loadPackages();msg("✅ Enkeltpakken er registrert.");
+  }));
+  ["packageSearch","packageFilter"].forEach(id=>$(id).addEventListener(id==="packageSearch"?"input":"change",renderPackages));
+  function refreshPackageLocations(){
+    const sel=$("packageLocation"),old=sel.value;
+    sel.replaceChildren(new Option("Velg plassering",""));
+    [...new Set([...locations.map(x=>x.name),"Fryser 1","Fryser 2","Fryser 3"])].filter(Boolean).sort().forEach(x=>sel.add(new Option(x,x)));
+    sel.value=old;
+  }
   function render() {
     const list = $("items");
     list.replaceChildren();
