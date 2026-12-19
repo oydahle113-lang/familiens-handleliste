@@ -1,0 +1,2 @@
+Oppdatering: nedtrekksliste for Flytt hele varen.
+Ta sikkerhetskopi. Erstatt app.js og index.html i GitHub og Commit changes. Oppdater appen. Test med en ufarlig vare. Ingen SQL kreves. Fryser 1-3 tilbys som standard, andre steder hentes fra Supabase eller eksisterende varer. RLS og Data API maa fortsatt vaere aktivert.

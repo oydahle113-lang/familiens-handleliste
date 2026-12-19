@@ -392,23 +392,40 @@
       pendingDelete = { id: x.id, timer: setTimeout(clearUndo, 30000) };
     }
   async function moveStock(item) {
-    const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))]
+    const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location),
+      ...Array.from({length: 3}, (_,i) => `Fryser ${i+1}`)].filter(Boolean))]
       .filter(name => name !== item.location).sort((a,b) => a.localeCompare(b, "nb"));
-    if (!choices.length) { alert("Opprett et annet oppbevaringssted først."); return; }
-    const message = `Flytt hele ${item.name} (${item.quantity} ${item.unit}) fra ${item.location || "ukjent sted"} til:\n` +
-      choices.map((name, i) => `${i + 1}. ${name}${locations.find(l => l.name === name)?.place ? " (" + locations.find(l => l.name === name).place + ")" : ""}`).join("\n") +
-      "\n\nSkriv nummeret på nytt oppbevaringssted:";
-    const answer = prompt(message);
-    if (answer === null) return;
-    if (!/^\d+$/.test(answer.trim()) || Number(answer) < 1 || Number(answer) > choices.length) {
-      alert("Ugyldig valg. Ingen vare er flyttet."); return;
-    }
-    const destination = choices[Number(answer) - 1];
+    const dialog = $("moveDialog"), select = $("moveDestination"), info = $("moveInfo");
+    select.replaceChildren(new Option("Velg oppbevaringssted", ""));
+    choices.forEach(name => {
+      const place = locations.find(l => l.name === name)?.place;
+      select.add(new Option(name + (place ? ` (${place})` : ""), name));
+    });
+    info.textContent = `${item.name} (${item.quantity} ${item.unit}) fra ${item.location || "ukjent sted"}`;
+    $("moveSave").disabled = true;
+    dialog.showModal();
+    const destination = await new Promise(resolve => {
+      const cancel = () => finish(null);
+      const choose = () => finish(select.value || null);
+      const change = () => { $("moveSave").disabled = !select.value; };
+      function finish(value) {
+        dialog.removeEventListener("cancel", cancel);
+        $("moveCancel").removeEventListener("click", cancel);
+        $("moveSave").removeEventListener("click", choose);
+        select.removeEventListener("change", change);
+        dialog.close(); resolve(value);
+      }
+      dialog.addEventListener("cancel", cancel);
+      $("moveCancel").addEventListener("click", cancel);
+      $("moveSave").addEventListener("click", choose);
+      select.addEventListener("change", change);
+    });
+    if (!destination) return;
     if (!confirm(`Flytte hele ${item.name} (${item.quantity} ${item.unit}) til ${destination}?`)) return;
-    check(await db.from("pantry_items").update({ location: destination, updated_at: new Date().toISOString() })
+    check(await db.from("pantry_items").update({location: destination, updated_at: new Date().toISOString()})
       .eq("id", item.id).eq("family_id", family.id));
     await refresh();
-    alert(`${item.name} er flyttet til ${destination}.`);
+    msg(`✅ ${item.name} er flyttet til ${destination}.`);
   }
 
   function render() {
