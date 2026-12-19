@@ -347,6 +347,40 @@
     await refresh();
     msg("✅ Faktisk beholdning er oppdatert.");
   }
+    // Sletting med bekreftelse og tidsbegrenset angre.
+    let pendingDelete = null;
+    function clearUndo() {
+      if (pendingDelete?.timer) clearTimeout(pendingDelete.timer);
+      pendingDelete = null;
+      const area = $("stockUndo");
+      if (area) { area.replaceChildren(); area.hidden = true; }
+    }
+    async function deleteStock(x) {
+      if (!window.confirm("Slette «" + x.name + "» fra matlageret?\n\n" +
+        "Beholdning: " + x.quantity + " " + x.unit + "\nPlassering: " + x.location +
+        "\n\nVaren fjernes helt fra matlageret. Handlelisten påvirkes ikke.\nDu kan angre i 30 sekunder.")) return;
+      clearUndo();
+      // Ta vare på alle felt, men la databasen generere eventuell identitet ved gjenoppretting.
+      const backup = { ...x };
+      check(await db.from("pantry_items").delete().eq("id", x.id).eq("family_id", family.id));
+      await refresh();
+      const area = $("stockUndo");
+      if (!area) return;
+      const info = document.createElement("span");
+      info.textContent = "🗑️ «" + x.name + "» er slettet. ";
+      const undo = btn("↩️ Angre sletting (30 sek)", () => run(async () => {
+        if (!pendingDelete || pendingDelete.id !== x.id) return;
+        const row = { ...backup };
+        // Bruk samme ID for å gjenopprette nøyaktig den slettede raden.
+        check(await db.from("pantry_items").insert(row));
+        clearUndo();
+        await refresh();
+        msg("✅ Varen er gjenopprettet i matlageret.");
+      }));
+      area.hidden = false;
+      area.append(info, undo);
+      pendingDelete = { id: x.id, timer: setTimeout(clearUndo, 30000) };
+    }
   function render() {
     const list = $("items");
     list.replaceChildren();
@@ -473,6 +507,7 @@
       );
       actions.append(
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
+        btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
       );
       row.append(t, sub, actions);
       sl.append(row);

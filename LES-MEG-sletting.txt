@@ -1,0 +1,10 @@
+SLETTING FRA MATLAGER MED ANGRE
+
+1. Ta kopi av eksisterende GitHub-filer.
+2. Erstatt app.js og index.html i GitHub med filene i denne pakken.
+3. Ingen ny SQL er nødvendig.
+4. Test: Lager -> Slett vare -> Avbryt, deretter slett og Angre innen 30 sekunder.
+5. Angre krever nettverk og at Supabase tillater INSERT med samme id. Ved feil vises melding i statusfeltet.
+6. Ikke lukk siden eller oppdater nettleseren før angre er utført.
+
+Sletting og angre er ikke transaksjonelle; for produksjon anbefales senere soft-delete med en egen databasekolonne.
