@@ -17,6 +17,7 @@
     locations = [],
     busy = false;
   let selectedProduct = null;
+  let shoppingPhotoFile = null;
   const btn = (text, fn) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -285,6 +286,23 @@
     if (table === "pantry_items") await refresh(); else await loadPackages();
     msg("✅ Bildet er lagret.");
   }
+  async function setShoppingPhoto(record,file) {
+    const path=await uploadPhoto(file);
+    if(!path)return;
+    try {check(await db.from("shopping_items").update({image_path:path}).eq("id",record.id).eq("family_id",family.id));}
+    catch(e){await db.storage.from("family-images").remove([path]);throw e;}
+    await refresh();msg("✅ Bildet er lagret på handlelisten.");
+  }
+  function shoppingPhotoControls(record) {
+    const wrap=document.createElement("span");
+    for(const [label,capture] of [["📸 Ta bilde",true],["🖼️ Velg bilde",false]]) {
+      const input=document.createElement("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";
+      if(capture)input.setAttribute("capture","environment");input.hidden=true;
+      input.addEventListener("change",()=>run(async()=>{if(input.files?.[0])await setShoppingPhoto(record,input.files[0]);input.value="";}));
+      wrap.append(btn(label,()=>input.click()),input);
+    }
+    return wrap;
+  }
   function photoControls(table,record) {
     const wrap=document.createElement("span");
     const input=document.createElement("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";
@@ -441,7 +459,7 @@
     if (!chosen) return;
     // Mark shopping item as transferred only after every stock write succeeded.
     for (const part of chosen) {
-      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url));
+      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url), x.image_path || null);
     }
     check(
       await db
@@ -748,7 +766,8 @@
           }),
         ),
       );
-      if (x.image_url) { row.prepend(imageNode(x.image_url, x.name)); row.style.display = "flow-root"; }
+      actions.append(shoppingPhotoControls(x));
+      if (x.image_path || x.image_url) { imageFor(x).then(url=>{if(url){row.prepend(imageNode(url,x.name));row.style.display="flow-root";}}); }
       row.append(title, sub, actions);
       list.append(row);
     });
@@ -969,6 +988,13 @@
       msg("Logget ut.");
     }),
   );
+  for (const [id,capture] of [["shopCamera",true],["shopGallery",false]]) {
+    const input=$(id);
+    input.addEventListener("change",()=>{if(input.files?.[0]){shoppingPhotoFile=input.files[0];$("shopPhotoStatus").textContent=shoppingPhotoFile.name;}input.value="";});
+  }
+  $("shopTakePhoto").addEventListener("click",()=>$("shopCamera").click());
+  $("shopChoosePhoto").addEventListener("click",()=>$("shopGallery").click());
+  $("shopClearPhoto").addEventListener("click",()=>{shoppingPhotoFile=null;$("shopPhotoStatus").textContent="Ingen bilde valgt";});
   $("add").addEventListener("click", () =>
     run(async () => {
       const name = $("name").value.trim(),
@@ -1001,7 +1027,8 @@
           notice.textContent = "✅ Dere har allerede nok.";
           return;
         }
-        check(
+        const photoPath = shoppingPhotoFile ? await uploadPhoto(shoppingPhotoFile) : null;
+        try { check(
           await db.from("shopping_items").insert({
             family_id: family.id,
             name,
@@ -1011,9 +1038,12 @@
             price,
             added_by: user.id,
             image_url: chosen?.image_url || null,
+            image_path: photoPath,
             product_ean: chosen?.ean || null,
           }),
-        );
+        ); } catch(e) {if(photoPath)await db.storage.from("family-images").remove([photoPath]);throw e;}
+        shoppingPhotoFile=null;
+        $("shopPhotoStatus").textContent="Ingen bilde valgt";
         $("name").value = "";
         selectedProduct = null;
         $("price").value = "";

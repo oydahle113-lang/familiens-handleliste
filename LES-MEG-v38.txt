@@ -1,0 +1,10 @@
+Versjon 38: Mobilkamera i handlelisten
+
+1. Ta sikkerhetskopi av eksisterende app.js og index.html.
+2. Kjør 38-oppdater-database.sql i Supabase SQL Editor EN GANG, før opplasting.
+3. Last opp app.js og index.html til GitHub og Commit changes.
+4. Oppdater appen på mobilen.
+5. Test Ta bilde og Velg bilde ved ny vare, bytt bilde på eksisterende handlelistevare, og overfør varen til lager.
+
+Bruker privat Supabase-bøtte family-images, samme som lagerbildene. JPG/PNG/WebP maks 4 MB.
+Koden er syntakskontrollert, ikke testet mot aktiv database.
