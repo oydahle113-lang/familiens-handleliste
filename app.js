@@ -157,6 +157,7 @@
       if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
     });
     render();
+    if(typeof loadQuick === "function") await loadQuick();
   }
   function showBestOffer() {
     const target = $("bestOffer");
@@ -1200,18 +1201,74 @@
       msg("✅ Lageret er oppdatert.");
     }),
   );
-  [
-    ["🥛 Melk", "Melk", "liter", "Kjøleskap"],
-    ["☕ Kaffe", "Kaffe", "poser", "Kjøkkenskap"],
-    ["🍞 Brød", "Brød", "stk", "Kjøkkenskap"],
-    ["🥚 Egg", "Egg", "stk", "Kjøleskap"],
-    ["🍝 Pasta", "Pasta", "pakker", "Kjøkkenskap"],
-    ["🍚 Ris", "Ris", "pakker", "Kjøkkenskap"],
-  ].forEach(([label, name, unit, loc]) =>
-    $("quick").append(
-      btn(label, () => run(() => addStock(name, 1, unit, loc))),
-    ),
-  );
+  const defaultQuick = [
+    ["🥛","Melk",1,"liter","Kjøleskap"],["☕","Kaffe",1,"poser","Kjøkkenskap"],
+    ["🍞","Brød",1,"stk","Kjøkkenskap"],["🥚","Egg",1,"stk","Kjøleskap"],
+    ["🍝","Pasta",1,"pakker","Kjøkkenskap"],["🍚","Ris",1,"pakker","Kjøkkenskap"]
+  ];
+  let quickItems=[];
+  async function loadQuick() {
+    const res=await db.from("quick_stock_buttons").select("*").eq("family_id",family.id).order("sort_order").order("created_at");
+    quickItems=check(res);
+    if(!quickItems.length){
+      // Seed defaults only for a new family; do not recreate buttons after the last deletion.
+      const marker=await db.from("quick_stock_settings").select("family_id").eq("family_id",family.id).maybeSingle();
+      check(marker);
+      if(!marker.data){
+        check(await db.from("quick_stock_settings").insert({family_id:family.id}));
+        check(await db.from("quick_stock_buttons").insert(defaultQuick.map(([emoji,name,quantity,unit,location],i)=>({family_id:family.id,emoji,name,quantity,unit,location,sort_order:i}))));
+        quickItems=check(await db.from("quick_stock_buttons").select("*").eq("family_id",family.id).order("sort_order"));
+      }
+    }
+    renderQuick();
+  }
+  function renderQuick() {
+    const box=$("quick");box.replaceChildren();
+    quickItems.forEach(x=>box.append(btn(`${x.emoji||"📦"} ${x.name}`,()=>run(async()=>{
+      await addStock(x.name,Number(x.quantity),x.unit,x.location);
+      msg(`✅ ${x.quantity} ${x.unit} ${x.name} lagt til i ${x.location}`);
+    }))));
+    const editor=$("quickEditorList");editor.replaceChildren();
+    quickItems.forEach((x,i)=>{
+      const row=document.createElement("div");row.className="row";
+      const name=document.createElement("strong");name.textContent=`${x.emoji||"📦"} ${x.name} · ${x.quantity} ${x.unit} · ${x.location}`;
+      const actions=document.createElement("div");actions.className="actions";
+      actions.append(btn("✏️ Endre",()=>fillQuick(x)),btn("↑",()=>run(()=>moveQuick(x,i-1))),btn("↓",()=>run(()=>moveQuick(x,i+1))),btn("🗑️ Fjern",()=>run(async()=>{
+        if(!confirm(`Fjerne hurtigknappen ${x.name}? Dette sletter ikke lagervaren.`))return;
+        check(await db.from("quick_stock_buttons").delete().eq("id",x.id).eq("family_id",family.id));await loadQuick();
+      })));
+      row.append(name,actions);editor.append(row);
+    });
+    const loc=$("quickLocation"),selected=loc.value;
+    loc.replaceChildren();
+    [...new Set([...locations.map(x=>x.name),...pantry.map(x=>x.location),"Kjøkkenskap","Kjøleskap"].filter(Boolean))].sort().forEach(x=>loc.add(new Option(x,x)));
+    if([...loc.options].some(x=>x.value===selected))loc.value=selected;
+  }
+  function fillQuick(x) {
+    $("quickId").value=x?.id||"";$("quickName").value=x?.name||"";
+    $("quickEmoji").value=x?.emoji||"📦";$("quickQuantity").value=x?.quantity||1;
+    $("quickUnit").value=x?.unit||"stk";$("quickLocation").value=x?.location||"Kjøkkenskap";
+    $("quickEditor").open=true;
+  }
+  async function moveQuick(x,index) {
+    if(index<0||index>=quickItems.length)return;
+    const ids=quickItems.map(y=>y.id),from=ids.indexOf(x.id);
+    [ids[from],ids[index]]=[ids[index],ids[from]];
+    for(let i=0;i<ids.length;i++)check(await db.from("quick_stock_buttons").update({sort_order:i}).eq("id",ids[i]).eq("family_id",family.id));
+    await loadQuick();
+  }
+  $("quickNew").addEventListener("click",()=>fillQuick(null));
+  $("quickCancel").addEventListener("click",()=>fillQuick(null));
+  $("quickSave").addEventListener("click",()=>run(async()=>{
+    const name=$("quickName").value.trim(),emoji=$("quickEmoji").value.trim()||"📦",quantity=Number($("quickQuantity").value);
+    const unit=$("quickUnit").value,location=$("quickLocation").value,id=$("quickId").value;
+    if(!name||name.length>100||!Number.isFinite(quantity)||quantity<=0||quantity>9999||!location)throw Error("Oppgi gyldig navn, antall og lagringssted.");
+    const data={name,emoji,quantity,unit,location};
+    if(id)check(await db.from("quick_stock_buttons").update(data).eq("id",id).eq("family_id",family.id));
+    else check(await db.from("quick_stock_buttons").insert({...data,family_id:family.id,sort_order:quickItems.length}));
+    fillQuick(null);await loadQuick();msg("✅ Hurtigknapp lagret.");
+  }));
+  loadQuick().catch(e=>msg("Kunne ikke laste hurtigknapper: " + e.message));
   async function lookupKassalapp() {
     const box = $("livePriceResult");
     box.hidden = false;

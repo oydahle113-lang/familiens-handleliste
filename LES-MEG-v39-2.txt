@@ -1,0 +1,10 @@
+Versjon 39.2: Redigerbare hurtigknapper
+1. Sikkerhetskopier app.js og index.html.
+2. Kjør 39-2-oppdater-database.sql i Supabase SQL Editor.
+3. Last opp app.js og index.html i GitHub og Commit changes.
+4. Oppdater mobilen.
+5. Åpne Lager > Administrer hurtigknapper. Legg til, rediger, flytt og fjern en knapp.
+6. Test at en ny knapp legger riktig antall på riktig lagringssted, og at en annen familiemedlem ser samme knapper.
+
+Første oppstart oppretter seks standardknapper. Knappene lagres per familie i Supabase. Sletting av knapp sletter ikke lagervarer.
+SQL og JavaScript er ikke testet mot aktiv database.
