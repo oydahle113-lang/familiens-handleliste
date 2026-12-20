@@ -354,7 +354,67 @@
     });
     select.value = choices.includes(defaultLocation) ? defaultLocation : "";
     save.disabled = !select.value;
-    const chosenLocation = await new Promise(resolve => {
+    const total = Number(x.quantity);
+    const splitToggle = $("transferSplit");
+    const splitArea = $("transferSplitArea");
+    const splitRows = $("transferSplitRows");
+    const splitStatus = $("transferSplitStatus");
+    const addRow = $("transferAddRow");
+    splitToggle.checked = false;
+    splitArea.hidden = true;
+    splitRows.replaceChildren();
+    function addSplitRow(location = "", quantity = "") {
+      const row = document.createElement("div");
+      row.className = "row";
+      const locationSelect = document.createElement("select");
+      locationSelect.setAttribute("aria-label", "Lagringssted for delmengde");
+      locationSelect.add(new Option("Velg lagringssted", ""));
+      (choices.length ? choices : [defaultLocation]).forEach(name => {
+        const place = locations.find(l => l.name === name)?.place;
+        locationSelect.add(new Option(name + (place ? ` (${place})` : ""), name));
+      });
+      locationSelect.value = location;
+      const amount = document.createElement("input");
+      amount.type = "number"; amount.min = "0"; amount.step = "any";
+      amount.inputMode = "decimal"; amount.placeholder = `Antall (${x.unit})`;
+      amount.setAttribute("aria-label", `Antall i ${x.unit}`); amount.value = quantity;
+      const remove = btn("Fjern rad", () => {row.remove(); updateSplit();});
+      locationSelect.addEventListener("change", updateSplit);
+      amount.addEventListener("input", updateSplit);
+      row.append(locationSelect, amount, remove); splitRows.append(row);
+      updateSplit();
+    }
+    function allocations() {
+      return [...splitRows.children].map(row => ({
+        location: row.querySelector("select").value,
+        quantity: Number(row.querySelector("input").value),
+        raw: row.querySelector("input").value.trim()
+      }));
+    }
+    function validAllocations() {
+      const rows = allocations();
+      if (!rows.length || !Number.isFinite(total) || total <= 0) return false;
+      if (rows.some(r => !r.location || !r.raw || !Number.isFinite(r.quantity) || r.quantity <= 0)) return false;
+      if (new Set(rows.map(r => r.location)).size !== rows.length) return false;
+      if (x.unit === "stk" && rows.some(r => !Number.isInteger(r.quantity))) return false;
+      return Math.abs(rows.reduce((sum,r) => sum + r.quantity,0) - total) < 0.000001;
+    }
+    function updateSplit() {
+      if (!splitToggle.checked) {save.disabled = !select.value; return;}
+      const rows = allocations();
+      const used = rows.reduce((sum,r) => sum + (r.raw && Number.isFinite(r.quantity) ? r.quantity : 0),0);
+      splitStatus.textContent = `${Number(used.toFixed(4))} av ${total} ${x.unit} fordelt. Velg ulike steder, og fordel hele mengden.`;
+      save.disabled = !validAllocations();
+    }
+    splitToggle.onchange = () => {
+      splitArea.hidden = !splitToggle.checked;
+      if (splitToggle.checked && !splitRows.children.length) {
+        addSplitRow(select.value || defaultLocation, String(total));
+      }
+      updateSplit();
+    };
+    addRow.onclick = () => addSplitRow();
+    const chosen = await new Promise(resolve => {
       let finished = false;
       function finish(value) {
         if (finished) return;
@@ -363,26 +423,26 @@
         cancelButton.removeEventListener("click", onCancel);
         save.removeEventListener("click", onSave);
         select.removeEventListener("change", onChange);
-        dialog.close();
-        resolve(value);
+        dialog.close(); resolve(value);
       }
-      function onCancel(event) { if (event) event.preventDefault(); finish(null); }
-      function onSave() { if (select.value) finish(select.value); }
-      function onChange() { save.disabled = !select.value; }
+      function onCancel(event) { if(event) event.preventDefault(); finish(null); }
+      function onSave() {
+        if (splitToggle.checked) {
+          if (validAllocations()) finish(allocations().map(({location,quantity}) => ({location,quantity})));
+        } else if (select.value) finish([{location:select.value,quantity:total}]);
+      }
+      function onChange() { updateSplit(); }
       dialog.addEventListener("cancel", onCancel);
       cancelButton.addEventListener("click", onCancel);
       save.addEventListener("click", onSave);
       select.addEventListener("change", onChange);
       dialog.showModal();
     });
-    if (!chosenLocation) return;
-    await addStock(
-      x.name,
-      Number(x.quantity),
-      x.unit,
-      chosenLocation,
-      safeImage(x.image_url),
-    );
+    if (!chosen) return;
+    // Mark shopping item as transferred only after every stock write succeeded.
+    for (const part of chosen) {
+      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url));
+    }
     check(
       await db
         .from("shopping_items")

@@ -1,0 +1,15 @@
+FAMILIEAPP v36 - FORDEL VARER PÅ FLERE LAGRINGSSTEDER
+
+NYTT
+Når en kjøpt vare legges på lager, kan du velge ett sted som før, eller huke av «Fordel på flere lagringssteder». Legg til rader, velg forskjellige steder og skriv antall på hvert sted. Summen må stemme med kjøpt mengde. Stk må være hele tall. Produktbildet følger hver del.
+
+VIKTIG
+Oppdateringene til Supabase skjer én etter én. Hvis nettet faller ut midt i fordelingen, kan noe allerede være lagret mens handlelisten fortsatt viser varen som ikke overført. Kontroller beholdningen før du prøver igjen, for å unngå dobbeltføring.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Erstatt begge filene i GitHub, velg Commit changes.
+3. Oppdater appen (Ctrl+Shift+R).
+4. Test med en kjøpt vare på 3 stk: fordel 1 + 2 på to ulike steder.
+
+Ingen SQL-endringer. Syntakskontrollert, ikke testet mot aktiv Supabase.
