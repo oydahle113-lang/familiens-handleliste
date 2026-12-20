@@ -1,0 +1,14 @@
+FAMILIEAPP v37 - FELLES SØK I HELE MATLAGERET
+
+NYTT
+Ett søkefelt øverst i lagerdelen finner både vanlige lagervarer og enkeltpakker. Filtrer på lagringssted og type. Treff viser bilde (hvis tilgjengelig), navn, mengde, lagringssted og en knapp for å gå til den opprinnelige listen med redigeringsfunksjoner.
+
+De gamle søkene og alle tidligere funksjoner er beholdt. Mengder i ulike enheter summeres ikke sammen.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Erstatt begge filene i GitHub og trykk Commit changes.
+3. Oppdater appen (Ctrl+Shift+R).
+4. Test søk på sjokoladepudding og en enkeltpakke. Kontroller filtrering og «Vis i lagerlisten».
+
+Ingen SQL-endringer. Koden er syntakskontrollert, ikke testet mot aktiv Supabase.

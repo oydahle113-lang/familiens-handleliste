@@ -589,7 +589,59 @@
     freezerPackages = result.data || [];
     const box=$("packageStatus"); if(box) box.textContent="";
     renderPackages();
+    renderAllStock();
   }
+  function renderAllStock() {
+    const box = $("allStockResults"); if (!box) return;
+    const search = norm($("allStockSearch").value);
+    const selectedLocation = $("allStockLocation").value;
+    const selectedType = $("allStockType").value;
+    const select = $("allStockLocation");
+    const known = [...new Set([...locations.map(l => l.name), ...pantry.map(x => x.location), ...freezerPackages.map(x => x.location)].filter(Boolean))].sort();
+    select.replaceChildren(new Option("Alle lagringssteder", ""));
+    known.forEach(name => select.add(new Option(name, name)));
+    select.value = known.includes(selectedLocation) ? selectedLocation : "";
+    const entries = [
+      ...pantry.map(x => ({type:"pantry", item:x, amount:`${x.quantity} ${x.unit}`, label:"Lagervare"})),
+      ...freezerPackages.map(x => ({type:"package", item:x, amount:`${Number(x.weight_kg).toLocaleString("nb-NO")} kg`, label:"Enkeltpakke"}))
+    ].filter(e => (!selectedType || e.type === selectedType) &&
+      (!select.value || e.item.location === select.value) &&
+      norm([e.item.name,e.item.location,locations.find(l => l.name === e.item.location)?.place || ""].join(" ")).includes(search));
+    box.replaceChildren();
+    $("allStockSummary").textContent = `${entries.length} treff (${entries.filter(e => e.type === "pantry").length} lagervarer, ${entries.filter(e => e.type === "package").length} enkeltpakker)`;
+    entries.forEach(e => {
+      const row = document.createElement("div"); row.className = "row";
+      const title = document.createElement("strong"); title.textContent = `${e.item.name} · ${e.amount}`;
+      const sub = document.createElement("div"); sub.className = "muted";
+      sub.textContent = `${e.label} · ${e.item.location || "Ukjent plassering"}`;
+      const jump = btn("Vis i lagerlisten", () => {
+        if (e.type === "pantry") {
+          $("search").value = e.item.name;
+          $("freezerFilter").value = "";
+          if ($("stockCategory")) $("stockCategory").value = "";
+          render();
+          $("stockItems").scrollIntoView({behavior:"smooth",block:"start"});
+        } else {
+          $("packageSearch").value = e.item.name;
+          $("packageFilter").value = "";
+          renderPackages();
+          $("packageList").scrollIntoView({behavior:"smooth",block:"start"});
+        }
+      });
+      row.append(title,sub,jump); box.append(row);
+      showPhoto(row,e.item).catch(console.warn);
+    });
+    if (!entries.length) box.textContent = "Ingen varer funnet.";
+  }
+  ["allStockSearch","allStockLocation","allStockType"].forEach(id => {
+    $(id)?.addEventListener(id === "allStockSearch" ? "input" : "change",renderAllStock);
+  });
+  $("allStockClear")?.addEventListener("click", () => {
+    $("allStockSearch").value = "";
+    $("allStockLocation").value = "";
+    $("allStockType").value = "";
+    renderAllStock();
+  });
   function renderPackages() {
     const box=$("packageList"); if(!box)return;
     box.replaceChildren();
@@ -828,6 +880,7 @@
       showPhoto(row,x).catch(console.warn);
     });
     if (!sl.children.length) sl.textContent = "Ingen varer funnet.";
+    renderAllStock();
     const ol = $("offers");
     ol.replaceChildren();
     const q = norm($("offerSearch").value);
