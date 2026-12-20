@@ -290,7 +290,10 @@
     const input=document.createElement("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";
     input.style.display="none";
     input.addEventListener("change",()=>run(async()=>{if(input.files?.[0])await setPhoto(table,record,input.files[0]);input.value="";}));
-    wrap.append(btn("📷 Legg til / bytt bilde",()=>input.click()),input);
+    const camera=document.createElement("input");camera.type="file";camera.accept="image/*";camera.setAttribute("capture","environment");camera.style.display="none";
+    camera.addEventListener("change",()=>run(async()=>{if(camera.files?.[0])await setPhoto(table,record,camera.files[0]);camera.value="";}));
+    wrap.append(btn("📸 Ta bilde",()=>camera.click()),camera,
+      btn("🖼️ Velg bilde",()=>input.click()),input);
     if (record.image_path || record.image_url) wrap.append(btn("Fjern bilde",()=>run(async()=>{
       if(!confirm("Fjerne bildet fra varen?"))return;
       check(await db.from(table).update({image_path:null,...(table==="pantry_items"?{image_url:null}:{})}).eq("id",record.id).eq("family_id",family.id));
@@ -337,11 +340,19 @@
     const existing = pantry.find(
       (p) => norm(p.name) === norm(x.name) && p.unit === x.unit,
     );
+    const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))].sort();
+    const defaultLocation = existing?.location || choices[0] || "Kjøkkenskap";
+    const answer = window.prompt(`Hvor skal «${x.name}» lagres?\nVelg ved å skrive navnet nøyaktig:\n${choices.join("\n") || "Kjøkkenskap"}`, defaultLocation);
+    if (answer === null) return;
+    const chosenLocation = answer.trim();
+    if (!chosenLocation || (choices.length && !choices.includes(chosenLocation))) {
+      msg("Velg et eksisterende lagringssted fra listen. Varen er ikke overført."); return;
+    }
     await addStock(
       x.name,
       Number(x.quantity),
       x.unit,
-      existing?.location || "Kjøkkenskap",
+      chosenLocation,
       safeImage(x.image_url),
     );
     check(

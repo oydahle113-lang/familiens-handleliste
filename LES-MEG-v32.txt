@@ -1,0 +1,21 @@
+FAMILIEAPP v32 - FØRSTE OPPDATERING
+
+NYTT
+- Ved «Legg på lager» spør appen nå hvor varen skal lagres. Skriv nøyaktig et av lagringsstedene som vises. Avbryt lar varen bli i handlelisten.
+- For lagervarer og enkeltpakker som allerede er registrert: «Ta bilde» forsøker å åpne mobilkameraet, «Velg bilde» bruker bildegalleriet.
+- Eksisterende navneredigering av lagringssteder finnes under Lager -> administrer lagringssteder og oppdaterer vareplasseringer.
+- Kamera for nye enkeltpakker var allerede tilgjengelig i skjemaet.
+
+INSTALLASJON
+1. Ta kopi av nåværende app.js og index.html.
+2. Erstatt begge filene i GitHub og Commit changes.
+3. Last inn appen på nytt (Ctrl+Shift+R).
+4. Test med en kjøpt vare og med kameraknappen på en lagervare.
+
+Ingen SQL nødvendig. Syntaks kontrollert, men ikke testet mot aktiv Supabase.
+
+GJENSTÅR TIL SENERE FASER
+- Fordele én overføring på flere steder i samme operasjon.
+- Felles søk på lagervarer og enkeltpakker.
+- Eget kameravalg på alle skjemaer, inkludert handlelisten.
+- En fullverdig nedtrekksdialog ved overføring i stedet for tekstvalg.
