@@ -677,6 +677,8 @@
         actions.append(btn("✏️ Endre navn", () => run(() => renameLegacyLocation(name))));
         row.append(label, actions); manager.append(row);
       });
+      const count = $("locationCount");
+      if (count) count.textContent = String(legacyNames.length + locations.length);
       locations.forEach(loc => {
         const row = document.createElement("div"); row.className="row";
         const label = document.createElement("strong");

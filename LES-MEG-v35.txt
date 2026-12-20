@@ -1,0 +1,13 @@
+FAMILIEAPP v35 - SAMMENLEGGBAR OVERSIKT
+
+Under «Registrer på lager» er oversikten over lagringssteder nå lukket som standard. Trykk «Administrer lagringssteder (antall)» for å vise/skjule fryserne og knappene for Endre, Slett og Legg til eget oppbevaringssted.
+
+Eksisterende funksjoner og data beholdes. Ingen SQL-endringer.
+
+INSTALLASJON:
+1. Ta kopi av eksisterende app.js og index.html.
+2. Erstatt begge filene i GitHub og trykk Commit changes.
+3. Oppdater appen (Ctrl+Shift+R).
+4. Trykk på «Administrer lagringssteder» og kontroller at listen åpnes og lukkes.
+
+Koden er syntakskontrollert, ikke testet mot aktiv Supabase.
