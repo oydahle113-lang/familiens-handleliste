@@ -323,12 +323,12 @@
     const url=await imageFor(record);
     if (url) {row.prepend(imageNode(url,record.name));row.style.display="flow-root";}
   }
-  async function addStock(name, quantity, unit, location, imageUrl = null, imagePath = null) {
+  async function addStock(name, quantity, unit, location, imageUrl = null, imagePath = null, expiryDate = null) {
     const existing = pantry.find(
       (x) =>
         norm(x.name) === norm(name) &&
         x.unit === unit &&
-        x.location === location,
+        x.location === location && (x.expiry_date || null) === (expiryDate || null),
     );
     if (existing)
       check(
@@ -349,7 +349,7 @@
       check(
         await db
           .from("pantry_items")
-          .insert({ family_id: family.id, name, quantity, unit, location, image_url:imageUrl, image_path:imagePath }),
+          .insert({ family_id: family.id, name, quantity, unit, location, image_url:imageUrl, image_path:imagePath, expiry_date:expiryDate }),
       );
     await refresh();
   }
@@ -609,6 +609,32 @@
     renderPackages();
     renderAllStock();
   }
+  function expiryDays(date) {
+    if (!date) return null;
+    const day = new Date(date + "T00:00:00");
+    const now = new Date();now.setHours(0,0,0,0);
+    return Math.round((day-now)/86400000);
+  }
+  function expiryLabel(date) {
+    const days=expiryDays(date);
+    if(days===null)return "";
+    if(days<0)return `🔴 Utløpt for ${-days} dager siden`;
+    if(days===0)return "🔴 Går ut i dag";
+    if(days<=7)return `🟠 Går ut om ${days} dager`;
+    return `📅 Holdbar til ${date.split("-").reverse().join(".")}`;
+  }
+  function expiryControls(x) {
+    const wrap=document.createElement("span");
+    wrap.append(btn("📅 Endre dato",()=>run(async()=>{
+      const input=prompt("Holdbarhetsdato (ÅÅÅÅ-MM-DD). La stå tomt for å fjerne dato.",x.expiry_date||"");
+      if(input===null)return;
+      const value=input.trim();
+      if(value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value))throw Error("Ugyldig dato. Bruk ÅÅÅÅ-MM-DD.");
+      check(await db.from("pantry_items").update({expiry_date:value||null,updated_at:new Date().toISOString()}).eq("id",x.id).eq("family_id",family.id));
+      await refresh();
+    })));
+    return wrap;
+  }
   function renderAllStock() {
     const box = $("allStockResults"); if (!box) return;
     const search = norm($("allStockSearch").value);
@@ -822,6 +848,13 @@
       });
     }
     const sl = $("stockItems");
+    const warning=$("expiryWarning");
+    if(warning){const urgent=pantry.filter(x=>x.expiry_date&&expiryDays(x.expiry_date)<=7).sort((a,b)=>a.expiry_date.localeCompare(b.expiry_date));
+      warning.replaceChildren();
+      if(urgent.length){const title=document.createElement("strong");title.textContent=`⏰ ${urgent.length} varelinjer utløpt eller innen 7 dager`;warning.append(title);
+        urgent.slice(0,8).forEach(x=>{const line=document.createElement("div");line.textContent=`${x.name} (${x.location}): ${expiryLabel(x.expiry_date)}`;warning.append(line);});
+      }else warning.textContent="✅ Ingen registrerte varer med utløp innen 7 dager.";
+    }
     sl.replaceChildren();
     const selectedLocation = $("freezerFilter")?.value || "";
     const locationSelect = $("freezerFilter");
@@ -842,6 +875,7 @@
     };
     const selectedCategory = $("stockCategory")?.value || "";
     const matching = pantry.filter((x) =>
+      ((v=>{const d=expiryDays(x.expiry_date);return v==="all"||(v==="soon"&&d!==null&&d>=0&&d<=7)||(v==="expired"&&d!==null&&d<0)||(v==="undated"&&d===null);})($("expiryFilter")?.value||"all")) &&
       (!selectedCategory || categoryOf(x.name) === selectedCategory) &&
       (!selectedLocation || x.location === selectedLocation) &&
       norm([x.name, x.location, locations.find(l => l.name === x.location)?.place || ""].join(" ")).includes(norm($("search").value))
@@ -866,7 +900,7 @@
       t.textContent = x.name + " · " + x.quantity + " " + x.unit;
       const sub = document.createElement("div");
       sub.className = "muted";
-      sub.textContent = x.location;
+      sub.textContent = x.location + (x.expiry_date ? " · " + expiryLabel(x.expiry_date) : "");
       const actions = document.createElement("div");
       actions.className = "actions";
       [-1, 1].forEach((delta) =>
@@ -893,6 +927,7 @@
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
         btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
       );
+      actions.append(expiryControls(x));
       actions.append(photoControls("pantry_items",x));
       row.append(t, sub, actions);
       sl.append(row);
@@ -1139,6 +1174,7 @@
     await refresh(); msg("✅ Oppbevaringssted slettet.");
   }
   $("newFreezer")?.addEventListener("click",()=>run(createLocation));
+  $("expiryFilter").addEventListener("change",render);
   $("stockAdd").addEventListener("click", () =>
     run(async () => {
       const name = $("sname").value.trim(),
@@ -1149,9 +1185,10 @@
       }
       const file=$("stockPhoto").files?.[0];
       const path=await uploadPhoto(file);
-      try {await addStock(name, qty, $("sunit").value, $("loc").value, null, path);}
+      try {await addStock(name, qty, $("sunit").value, $("loc").value, null, path, $("stockExpiry").value || null);}
       catch(e) {if(path)await db.storage.from("family-images").remove([path]);throw e;}
       $("stockPhoto").value="";
+      $("stockExpiry").value="";
       $("sname").value = "";
       msg("✅ Lageret er oppdatert.");
     }),

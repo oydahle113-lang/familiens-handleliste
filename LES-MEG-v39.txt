@@ -1,0 +1,9 @@
+Versjon 39: Holdbarhetsdato og varsling
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Kjør 39-oppdater-database.sql i Supabase SQL Editor før GitHub-oppdatering.
+3. Erstatt app.js og index.html i GitHub og trykk Commit changes.
+4. Oppdater mobilen.
+5. Test registrering med dato, endring av dato, flytting av vare og filter for utløpte varer.
+
+Varsling vises inne i Lager, ikke som pushvarsel. Grense: 7 dager. Dato er valgfri. Varer med ulike datoer lagres separat ved ny registrering. Eksisterende varer kan få dato via Endre dato. Ved overføring fra handleliste er dato foreløpig ikke etterspurt, og kan legges på i Lager.
+Koden er syntakskontrollert, ikke testet mot aktiv Supabase.
