@@ -1,0 +1,12 @@
+RETTING: BILDE FRA HANDLELISTE TIL MATLAGER
+
+Feilen: Ved overforing til en eksisterende lagervare oppdaterte appen bare antall, ikke image_url.
+Naa kopieres image_url dersom varen mangler bilde og ikke har et manuelt opplastet bilde. Eksisterende bilder beholdes.
+
+1. Ta kopi av fungerende GitHub-prosjekt.
+2. Erstatt app.js og index.html i GitHub med filene i pakken. Commit changes.
+3. Vent pa GitHub Pages og last siden pa nytt (Ctrl+Shift+R).
+4. Test med en NY testvare i handlelisten med produktbilde, marker kjopt og velg Legg pa lager.
+5. Test ogsa en eksisterende lagervare uten bilde. Beholdning skal oke, og bildet skal folge med.
+
+Ingen SQL er nodvendig. Gamle overforte varer med NULL i image_url far ikke automatisk bildet tilbake; det krever egen kontrollert tilbakefylling eller manuell tilordning. Koden er syntakskontrollert, ikke testet mot aktiv Supabase.

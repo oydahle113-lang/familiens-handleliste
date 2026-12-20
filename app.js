@@ -315,6 +315,10 @@
           .from("pantry_items")
           .update({
             quantity: Number(existing.quantity) + quantity,
+            // Keep a manually uploaded photo; only fill an empty product-image URL.
+            ...(!existing.image_path && !existing.image_url && imageUrl
+              ? { image_url: imageUrl } : {}),
+            ...(imagePath ? { image_path: imagePath } : {}),
             updated_at: new Date().toISOString(),
           })
           .eq("id", existing.id)
