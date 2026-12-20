@@ -361,6 +361,7 @@
     const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))].sort();
     const defaultLocation = existing?.location || choices[0] || "Kjøkkenskap";
     const dialog = $("transferDialog");
+    $("transferExpiry").value="";
     const select = $("transferDestination");
     const save = $("transferSave");
     const cancelButton = $("transferCancel");
@@ -459,7 +460,7 @@
     if (!chosen) return;
     // Mark shopping item as transferred only after every stock write succeeded.
     for (const part of chosen) {
-      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url), x.image_path || null);
+      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url), x.image_path || null, $("transferExpiry").value || null);
     }
     check(
       await db
@@ -625,14 +626,20 @@
   }
   function expiryControls(x) {
     const wrap=document.createElement("span");
-    wrap.append(btn("📅 Endre dato",()=>run(async()=>{
-      const input=prompt("Holdbarhetsdato (ÅÅÅÅ-MM-DD). La stå tomt for å fjerne dato.",x.expiry_date||"");
-      if(input===null)return;
-      const value=input.trim();
-      if(value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value))throw Error("Ugyldig dato. Bruk ÅÅÅÅ-MM-DD.");
-      check(await db.from("pantry_items").update({expiry_date:value||null,updated_at:new Date().toISOString()}).eq("id",x.id).eq("family_id",family.id));
-      await refresh();
+    const dialog=document.createElement("dialog");
+    dialog.style.cssText="border:0;border-radius:14px;padding:20px;max-width:90vw;box-shadow:0 8px 32px #0004";
+    const title=document.createElement("h3");title.textContent="📅 Holdbarhetsdato: " + x.name;
+    const label=document.createElement("label");label.textContent="Velg dato";
+    const input=document.createElement("input");input.type="date";input.value=x.expiry_date||"";
+    const actions=document.createElement("div");actions.className="actions";
+    const close=()=>{dialog.close();dialog.remove();};
+    actions.append(btn("Avbryt",close),btn("Fjern dato",()=>{input.value="";}),btn("Lagre",()=>run(async()=>{
+      check(await db.from("pantry_items").update({expiry_date:input.value||null,updated_at:new Date().toISOString()}).eq("id",x.id).eq("family_id",family.id));
+      close();await refresh();
     })));
+    dialog.append(title,label,input,actions);
+    dialog.addEventListener("close",()=>dialog.remove());
+    wrap.append(btn("📅 Endre dato",()=>{document.body.append(dialog);dialog.showModal();}));
     return wrap;
   }
   function renderAllStock() {

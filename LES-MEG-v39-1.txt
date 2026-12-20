@@ -1,0 +1,11 @@
+Versjon 39.1: Kalender for holdbarhetsdato
+
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Erstatt begge i GitHub og Commit changes.
+3. Oppdater mobilappen.
+4. Test kalender ved Endre dato på eksisterende lagervare og i Legg på lager fra handlelisten.
+
+Ingen NY SQL er nødvendig hvis du allerede har kjørt 39-oppdater-database.sql.
+Kalenderens utseende bestemmes av mobil/nettleser.
+Ved fordeling på flere lagringssteder brukes samme valgte holdbarhetsdato for alle delene.
+Koden er syntakskontrollert, ikke testet mot aktiv Supabase.
