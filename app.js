@@ -342,12 +342,40 @@
     );
     const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))].sort();
     const defaultLocation = existing?.location || choices[0] || "Kjøkkenskap";
-    const answer = window.prompt(`Hvor skal «${x.name}» lagres?\nVelg ved å skrive navnet nøyaktig:\n${choices.join("\n") || "Kjøkkenskap"}`, defaultLocation);
-    if (answer === null) return;
-    const chosenLocation = answer.trim();
-    if (!chosenLocation || (choices.length && !choices.includes(chosenLocation))) {
-      msg("Velg et eksisterende lagringssted fra listen. Varen er ikke overført."); return;
-    }
+    const dialog = $("transferDialog");
+    const select = $("transferDestination");
+    const save = $("transferSave");
+    const cancelButton = $("transferCancel");
+    $("transferInfo").textContent = `${x.name} · ${x.quantity} ${x.unit}`;
+    select.replaceChildren(new Option("Velg lagringssted", ""));
+    (choices.length ? choices : [defaultLocation]).forEach(name => {
+      const place = locations.find(l => l.name === name)?.place;
+      select.add(new Option(name + (place ? ` (${place})` : ""), name));
+    });
+    select.value = choices.includes(defaultLocation) ? defaultLocation : "";
+    save.disabled = !select.value;
+    const chosenLocation = await new Promise(resolve => {
+      let finished = false;
+      function finish(value) {
+        if (finished) return;
+        finished = true;
+        dialog.removeEventListener("cancel", onCancel);
+        cancelButton.removeEventListener("click", onCancel);
+        save.removeEventListener("click", onSave);
+        select.removeEventListener("change", onChange);
+        dialog.close();
+        resolve(value);
+      }
+      function onCancel(event) { if (event) event.preventDefault(); finish(null); }
+      function onSave() { if (select.value) finish(select.value); }
+      function onChange() { save.disabled = !select.value; }
+      dialog.addEventListener("cancel", onCancel);
+      cancelButton.addEventListener("click", onCancel);
+      save.addEventListener("click", onSave);
+      select.addEventListener("change", onChange);
+      dialog.showModal();
+    });
+    if (!chosenLocation) return;
     await addStock(
       x.name,
       Number(x.quantity),
@@ -459,7 +487,7 @@
     }
   async function moveStock(item) {
     const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location),
-      ...Array.from({length: 3}, (_,i) => `Fryser ${i+1}`)].filter(Boolean))]
+      ...freezerPackages.map(p => p.location)].filter(Boolean))]
       .filter(name => name !== item.location).sort((a,b) => a.localeCompare(b, "nb"));
     const dialog = $("moveDialog"), select = $("moveDestination"), info = $("moveInfo");
     select.replaceChildren(new Option("Velg oppbevaringssted", ""));
@@ -507,7 +535,7 @@
     box.replaceChildren();
     const q=norm($("packageSearch").value);
     const place=$("packageFilter").value;
-    const all=[...new Set([...locations.map(x=>x.name),...freezerPackages.map(x=>x.location),"Fryser 1","Fryser 2","Fryser 3"])].filter(Boolean);
+    const all=[...new Set([...locations.map(x=>x.name),...freezerPackages.map(x=>x.location)])].filter(Boolean);
     const filter=$("packageFilter"), old=filter.value;
     filter.replaceChildren(new Option("Alle steder",""));all.sort().forEach(x=>filter.add(new Option(x,x)));filter.value=old;
     const matches=freezerPackages.filter(x=>(!place||x.location===place)&&norm(x.name+" "+x.location).includes(q));
@@ -541,7 +569,7 @@
   function refreshPackageLocations(){
     const sel=$("packageLocation"),old=sel.value;
     sel.replaceChildren(new Option("Velg plassering",""));
-    [...new Set([...locations.map(x=>x.name),"Fryser 1","Fryser 2","Fryser 3"])].filter(Boolean).sort().forEach(x=>sel.add(new Option(x,x)));
+    [...new Set([...locations.map(x=>x.name)])].filter(Boolean).sort().forEach(x=>sel.add(new Option(x,x)));
     sel.value=old;
   }
   function render() {
@@ -639,6 +667,16 @@
     const manager = $("locationManager");
     if (manager) {
       manager.replaceChildren();
+      const legacyNames = [...new Set([...pantry.map(x => x.location), ...freezerPackages.map(x => x.location),
+        "Fryser 1", "Fryser 2", "Fryser 3"].filter(Boolean))]
+        .filter(name => !locations.some(loc => loc.name === name)).sort();
+      legacyNames.forEach(name => {
+        const row = document.createElement("div"); row.className = "row";
+        const label = document.createElement("strong"); label.textContent = name + " (standardvalg)";
+        const actions = document.createElement("div"); actions.className = "actions";
+        actions.append(btn("✏️ Endre navn", () => run(() => renameLegacyLocation(name))));
+        row.append(label, actions); manager.append(row);
+      });
       locations.forEach(loc => {
         const row = document.createElement("div"); row.className="row";
         const label = document.createElement("strong");
@@ -914,6 +952,28 @@
     check(await db.from("storage_locations").insert({family_id:family.id,name:value,place:place.trim(),kind:kind.trim() || "Annet"}));
     await refresh(); $("loc").value=value; msg("✅ Oppbevaringssted opprettet.");
   }
+  async function renameLegacyLocation(oldName) {
+    const entered = window.prompt(`Nytt navn på ${oldName}`, oldName);
+    if (entered === null) return;
+    const name = entered.trim();
+    if (!name || name.length > 60) { msg("Navnet må ha 1–60 tegn."); return; }
+    if (name === oldName) return;
+    if (locations.some(loc => norm(loc.name) === norm(name)) ||
+        pantry.some(x => norm(x.location) === norm(name)) ||
+        freezerPackages.some(x => norm(x.location) === norm(name))) {
+      msg("Navnet er allerede i bruk. Velg et annet navn."); return;
+    }
+    const place = window.prompt("Hvor står fryseren? (valgfritt)", "");
+    if (place === null) return;
+    if (!window.confirm(`Endre ${oldName} til ${name}? Registrerte varer og enkeltpakker flyttes til det nye navnet.`)) return;
+    // Opprett nytt navngitt lagringssted før varer flyttes. Ved feil beholdes det gamle navnet.
+    check(await db.from("storage_locations").insert({family_id:family.id,name,place:place.trim(),kind:"Fryser"}));
+    check(await db.from("pantry_items").update({location:name}).eq("family_id",family.id).eq("location",oldName));
+    const affected = freezerPackages.filter(x => x.location === oldName);
+    if (affected.length) check(await db.from("freezer_packages").update({location:name}).eq("family_id",family.id).eq("location",oldName));
+    await refresh(); await loadPackages();
+    msg(`✅ ${oldName} er endret til ${name}.`);
+  }
   async function editLocation(loc) {
     const name=window.prompt("Nytt navn",loc.name); if(name===null)return;
     const value=name.trim(); if(!value || value.length>60){msg("Ugyldig navn.");return;}
@@ -921,9 +981,11 @@
     // Oppdater vareplasseringer først. Hvis en oppdatering feiler, vis feil og stopp.
     if(value!==loc.name) check(await db.from("pantry_items").update({location:value})
       .eq("family_id",family.id).eq("location",loc.name));
+    if(value!==loc.name && freezerPackages.some(x => x.location === loc.name))
+      check(await db.from("freezer_packages").update({location:value}).eq("family_id",family.id).eq("location",loc.name));
     check(await db.from("storage_locations").update({name:value,place:place.trim()})
       .eq("id",loc.id).eq("family_id",family.id));
-    await refresh(); msg("✅ Navn og plassering er oppdatert.");
+    await refresh(); await loadPackages(); msg("✅ Navn og plassering er oppdatert.");
   }
   async function deleteLocation(loc) {
     if(pantry.some(x=>x.location===loc.name)) { msg("⚠️ Flytt eller slett varene før oppbevaringsstedet fjernes."); return; }

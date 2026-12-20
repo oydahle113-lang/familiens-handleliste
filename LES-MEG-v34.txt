@@ -1,0 +1,15 @@
+FAMILIEAPP v34 - ENDRE NAVN PÅ FRYSER 1, 2, 3
+
+Under Lager > Registrer på lager vises nå også Fryser 1, 2, 3 som standardvalg med «Endre navn». Trykk Endre navn, skriv nytt navn og fysisk plassering, og bekreft. Appen oppretter et navngitt lagringssted og oppdaterer tilhørende vanlige lagervarer og enkeltpakker.
+
+Registrerte lagringssteder kan fortsatt redigeres med sin eksisterende Endre-knapp. Ved navneendring oppdateres nå også enkeltpakker.
+
+OBS: Navneendringen omfatter flere databaseoperasjoner, ikke én atomisk transaksjon. Ved feil underveis: ikke gjenta navneendringen før du har kontrollert registreringene. Ta gjerne kopi av viktige lagerdata først.
+
+INSTALLASJON:
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Erstatt filene i GitHub, Commit changes.
+3. Oppdater appen (Ctrl+Shift+R).
+4. Test først med en fryser uten viktige registreringer.
+
+Ingen SQL nødvendig. Syntakskontrollert, ikke testet mot aktiv Supabase.
