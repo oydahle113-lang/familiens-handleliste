@@ -649,12 +649,34 @@
         .forEach(v => locationSelect.add(new Option(v, v)));
       locationSelect.value = selectedLocation;
     }
+    const categoryOf = (name) => {
+      const n = norm(name || "");
+      if (/hjort|elg|rein|storfe|svin|kylling|kjøtt|kjott|pølse|polse|biff|steik|deig|ribbe/.test(n)) return "Kjøtt";
+      if (/fisk|laks|ørret|orret|torsk|sei|makrell|reke|krabbe/.test(n)) return "Fisk";
+      if (/gulrot|potet|brokkoli|løk|lok|grønnsak|gronnsak|erter|salat/.test(n)) return "Grønnsaker";
+      if (/brød|brod|rundstykke|bolle|bakst|kake/.test(n)) return "Bakervarer";
+      if (/ris|pasta|mel|sukker|kaffe|hermetikk|havre/.test(n)) return "Tørrvarer";
+      return "Annet";
+    };
+    const selectedCategory = $("stockCategory")?.value || "";
     const matching = pantry.filter((x) =>
+      (!selectedCategory || categoryOf(x.name) === selectedCategory) &&
       (!selectedLocation || x.location === selectedLocation) &&
       norm([x.name, x.location, locations.find(l => l.name === x.location)?.place || ""].join(" ")).includes(norm($("search").value))
     );
     const summary = $("stockSummary");
-    if (summary) summary.textContent = `${matching.length} varelinjer vises av ${pantry.length} på lageret`;
+    if (summary) {
+      const totals = new Map();
+      matching.forEach(x => {
+        const unit = String(x.unit || "stk").trim().toLowerCase();
+        const qty = Number(x.quantity);
+        if (Number.isFinite(qty)) totals.set(unit, (totals.get(unit) || 0) + qty);
+      });
+      const amounts = [...totals].map(([unit, qty]) => `${Number(qty.toFixed(2))} ${unit}`).join(" · ");
+      summary.textContent = `${matching.length} varelinjer av ${pantry.length} · ${new Set(matching.map(x => norm(x.name))).size} varetyper · ${new Set(matching.map(x => x.location).filter(Boolean)).size} lagringssteder${amounts ? " · " + amounts : ""}`;
+    }
+    const reset = $("stockReset");
+    if (reset) reset.hidden = !($("search").value || selectedLocation || selectedCategory);
     matching.forEach((x) => {
       const row = document.createElement("div");
       row.className = "row";
@@ -1113,6 +1135,13 @@
   $("name").addEventListener("input", () => {
     if (selectedProduct && norm(selectedProduct.name) !== norm($("name").value)) selectedProduct = null;
     showBestOffer();
+  });
+  $("stockCategory")?.addEventListener("change", render);
+  $("stockReset")?.addEventListener("click", () => {
+    $("search").value = "";
+    $("freezerFilter").value = "";
+    $("stockCategory").value = "";
+    render();
   });
   $("freezerFilter")?.addEventListener("change", render);
   $("search").addEventListener("input", render);

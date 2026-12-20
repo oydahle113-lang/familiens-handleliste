@@ -1,0 +1,18 @@
+SMART LAGEROVERSIKT v31
+
+NYTT:
+- Søk i varenavn og lagringssted mens du skriver (beholdt og forbedret sammen med filtre).
+- Filtrer på lagringssted og varekategori samtidig.
+- Nullstill søk og filtre med ett trykk.
+- Viser antall varelinjer, varetyper, lagringssteder og summer per måleenhet for viste varer.
+- Kategori gjenkjennes foreløpig fra varenavnet. Ukjente navn blir «Annet».
+- Bilder, flytting, enkeltpakker og øvrige eksisterende funksjoner beholdes.
+
+INSTALLASJON:
+1. Ta sikkerhetskopi av eksisterende app.js og index.html i GitHub.
+2. Erstatt begge filene med disse to, og Commit changes.
+3. Last inn appen på nytt (Ctrl+Shift+R).
+4. Test søk på f.eks. «hjort», velg fryser og kategori, og prøv Nullstill.
+
+Ingen SQL-endringer. Ingen data slettes. Ikke testet mot din aktive Supabase-instans.
+NB: Mengder med forskjellige enheter summeres separat; kategori er en enkel navnebasert inndeling.
