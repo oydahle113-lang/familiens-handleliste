@@ -1,0 +1,19 @@
+FAMILIEAPP 39.4 - KOMPAKTE HURTIGKNAPPER
+Bygget på versjon 39.3.
+
+NYTT:
+- Ved eget bilde vises ikke emoji samtidig. Bilde 32x32 px.
+- I Administrer hurtigknapper kan du velge «Bare emoji» eller «Eget bilde hvis tilgjengelig».
+- Emoji-velger med egg, kaffe, melk og andre varer.
+- Bytte til emoji sletter ikke bildet; bytt tilbake senere.
+- Ved hurtigregistrering følger lagret bilde fortsatt med varen.
+
+INSTALLASJON:
+1. Ta sikkerhetskopi av app.js og index.html fra GitHub.
+2. Kjør 39-4-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub, velg Commit changes.
+4. Oppdater siden på mobil.
+
+TEST: Endre Egg-knappen til Bare emoji, lagre. Velg så Eget bilde hvis tilgjengelig og kontroller at bildet kommer tilbake. Trykk knappen og kontroller lagervaren.
+Ingen eksisterende bilder slettes. Ingen endring av tilgangsregler.
+Koden er syntakskontrollert, ikke testet mot aktiv Supabase.

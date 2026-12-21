@@ -1241,15 +1241,17 @@
   function renderQuick() {
     const box=$("quick");box.replaceChildren();
     quickItems.forEach(x=>{
-      const button=btn(`${x.emoji||"📦"} ${x.name}`,()=>run(async()=>{
+      const showPhoto=!!x.image_path && x.display_mode!=="emoji";
+      const button=btn(`${showPhoto?"":(x.emoji||"📦")+" "}${x.name}`,()=>run(async()=>{
         await addStock(x.name,Number(x.quantity),x.unit,x.location,null,x.image_path||null);
         msg(`✅ ${x.quantity} ${x.unit} ${x.name} lagt til i ${x.location}`);
       }));
-      if(x.image_path){
+      if(showPhoto){
         const img=document.createElement("img");img.alt="";img.hidden=true;
-        img.style.cssText="width:42px;height:42px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:7px";
+        img.style.cssText="width:32px;height:32px;object-fit:cover;border-radius:7px;vertical-align:middle;margin-right:5px";
         button.prepend(img);quickPhotoView(x.image_path,img).catch(()=>{});
       }
+      button.style.cssText += ";padding:6px 8px;min-height:44px;display:inline-flex;align-items:center;gap:2px";
       box.append(button);
     });
     const editor=$("quickEditorList");editor.replaceChildren();
@@ -1272,6 +1274,7 @@
     $("quickId").value=x?.id||"";$("quickName").value=x?.name||"";
     $("quickEmoji").value=x?.emoji||"📦";$("quickQuantity").value=x?.quantity||1;
     $("quickUnit").value=x?.unit||"stk";$("quickLocation").value=x?.location||"Kjøkkenskap";
+    $("quickDisplayMode").value=x?.display_mode||"auto";
     quickPhotoFile=null;quickPhotoPath=x?.image_path||null;quickPhotoRemoved=false;
     $("quickCamera").value="";$("quickGallery").value="";updateQuickPreview();
     $("quickEditor").open=true;
@@ -1292,13 +1295,16 @@
   $("quickTakePhoto").addEventListener("click",()=>$("quickCamera").click());
   $("quickChoosePhoto").addEventListener("click",()=>$("quickGallery").click());
   $("quickRemovePhoto").addEventListener("click",()=>{quickPhotoFile=null;quickPhotoPath=null;quickPhotoRemoved=true;updateQuickPreview();});
+  $("quickEmojiPicker").addEventListener("change",e=>{
+    if(e.target.value)$("quickEmoji").value=e.target.value;
+  });
   $("quickNew").addEventListener("click",()=>fillQuick(null));
   $("quickCancel").addEventListener("click",()=>fillQuick(null));
   $("quickSave").addEventListener("click",()=>run(async()=>{
     const name=$("quickName").value.trim(),emoji=$("quickEmoji").value.trim()||"📦",quantity=Number($("quickQuantity").value);
     const unit=$("quickUnit").value,location=$("quickLocation").value,id=$("quickId").value;
     if(!name||name.length>100||!Number.isFinite(quantity)||quantity<=0||quantity>9999||!location)throw Error("Oppgi gyldig navn, antall og lagringssted.");
-    const data={name,emoji,quantity,unit,location};
+    const data={name,emoji,quantity,unit,location,display_mode:$("quickDisplayMode").value};
     let uploaded=null;
     if(quickPhotoFile){uploaded=await uploadPhoto(quickPhotoFile);data.image_path=uploaded;}
     else if(quickPhotoRemoved)data.image_path=null;
