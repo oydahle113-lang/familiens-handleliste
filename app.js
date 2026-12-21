@@ -222,37 +222,47 @@
   }
     // v40.1: Prisforslag fra eksisterende Kassalapp Edge Function.
     // Forslag lagres ikke automatisk: bruker bekrefter riktig produkt og pakning.
+
+    // Bruk samme produkt- og prisfelter som det fungerende prissøket i Legg til vare.
     const priceCache = new Map();
-    function priceCandidates(entry) {
-      const product = entry?.product || entry || {};
-      const candidates = Array.isArray(product.prices) ? product.prices :
-        Array.isArray(entry?.prices) ? entry.prices : [];
-      if (product.current_price != null) candidates.push({current_price:product.current_price,store:product.store});
-      else if (!candidates.length && product.price != null) candidates.push({price:product.price,store:product.store || product.store_name});
-      const storeName = v => typeof v === 'string' ? v : v && typeof v === 'object' ?
-        String(v.name || v.store_name || v.chain || v.vendor || v.code || '') : '';
+    function priceCandidates(item) {
+      const product = item.product || item;
+      const candidates = Array.isArray(product.prices) ? [...product.prices] :
+        Array.isArray(item.prices) ? [...item.prices] : [];
+      if (product.current_price != null)
+        candidates.push({current_price:product.current_price,store:product.store});
+      else if (!candidates.length && product.price != null)
+        candidates.push({price:product.price,store:product.store || product.store_name});
+      const storeLabel = v => typeof v === 'string' ? v : v && typeof v === 'object' ?
+        String(v.name || v.store_name || v.chain || v.vendor || v.code || 'Butikk ikke oppgitt') : 'Butikk ikke oppgitt';
       return candidates.map(v => ({price:Number(v.price ?? v.current_price ?? v.amount),
-        store:storeName(v.store || v.store_name || v.vendor || product.store)}))
-        .filter(v => Number.isFinite(v.price) && v.price >= 0 && v.store && v.store !== 'Butikk ikke oppgitt');
+        store:storeLabel(v.store || v.store_name || v.vendor || product.store)}))
+        .filter(v => Number.isFinite(v.price) && v.price >= 0)
+        .sort((a,b)=>a.price-b.price);
     }
     async function fetchPriceSuggestions(name) {
-      const key = norm(name);
-      if (key.length < 2) throw Error('Varenavnet må ha minst 2 tegn.');
+      const key=norm(name);
+      if(key.length<2)throw Error('Varenavnet må ha minst 2 tegn.');
       const cached=priceCache.get(key);
-      if(cached && Date.now()-cached.time < 5*60*1000)return cached.items;
+      if(cached && Date.now()-cached.time<5*60*1000)return cached.items;
+      const sessionResult=await db.auth.getSession();
+      if(sessionResult.error || !sessionResult.data.session)throw Error('Logg inn for å søke etter priser.');
       const res=await db.functions.invoke('kassalapp-priser',{body:{vare:name}});
-      if(res.error)throw Error('Kassalapp-søk feilet: '+res.error.message);
+      if(res.error){
+        let detail=res.error.message || 'Ukjent feil';
+        try{if(res.error.context){const j=await res.error.context.json();detail=j.error || j.message || detail;}}catch(e){}
+        throw Error(detail);
+      }
       if(res.data?.error)throw Error(String(res.data.error));
       const raw=Array.isArray(res.data?.produkter)?res.data.produkter:Array.isArray(res.data?.data)?res.data.data:[];
       const items=[];
       for(const entry of raw.slice(0,60)){
-        const product=entry?.product || entry;
-        const label=String(product?.name || product?.product_name || product?.title || '').trim();
-        if(!label)continue;
-        const size=String(product?.weight || product?.size || product?.package_size || '');
-        const brand=String(product?.brand || product?.brand_name || '');
-        const prices=priceCandidates(entry).sort((a,b)=>a.price-b.price);
-        if(prices.length)items.push({label,size,brand,best:prices[0]});
+        const product=entry.product || entry;
+        const label=String(product.name || product.product_name || product.title || 'Ukjent produkt');
+        const size=String(product.weight || product.size || product.package_size || '');
+        const brand=String(product.brand || product.brand_name || '');
+        const prices=priceCandidates(entry);
+        if(prices.length)items.push({label,size,brand,best:prices[0],prices});
       }
       items.sort((a,b)=>a.best.price-b.best.price);
       priceCache.set(key,{time:Date.now(),items});
@@ -266,12 +276,13 @@
         const note=document.createElement('p');note.className='muted';
         note.textContent='Velg samme produkt og pakningsstørrelse. Prisene er registrerte Kassalapp-priser og kan avvike i din butikk. Pris per pakke må passe mengdeenheten i handlelisten.';
         area.append(note);
-        if(!items.length){area.append(document.createTextNode('Ingen pris med oppgitt butikk tilgjengelig.'));return;}
-        for(const item of items.slice(0,8)){
+        if(!items.length){area.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
+        for(const item of items.slice(0,15)){
           const line=document.createElement('div');line.className='row';
           const text=document.createElement('div');
           text.textContent=[item.label,item.brand,item.size].filter(Boolean).join(' · ')+' | '+kr(item.best.price)+' hos '+item.best.store;
           const choose=btn('Bruk denne prisen og butikken',()=>run(async()=>{
+            if(item.best.store === 'Butikk ikke oppgitt'){msg('Butikk mangler for dette treffet. Velg et annet produkt.');return;}
             if(!confirm('Bruke '+kr(item.best.price)+' hos '+item.best.store+' for '+x.name+'? Kontroller at mengde og pakning stemmer.'))return;
             check(await db.from('shopping_items').update({price:item.best.price,store:item.best.store})
               .eq('id',x.id).eq('family_id',family.id));

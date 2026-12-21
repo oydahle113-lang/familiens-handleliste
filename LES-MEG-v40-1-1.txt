@@ -1,0 +1,11 @@
+Familieappen v40.1.1 - rettet prissøk på eksisterende handlelistevarer
+
+Bygger på v40.1. Bruker samme Kassalapp-responsfelt, prisfelter og innloggingskontroll som eksisterende fungerende søk i Legg til vare.
+
+Installering: Ta kopi av eksisterende app.js og index.html. Erstatt begge på GitHub Pages, commit, oppdater mobilen. Ingen SQL-endringer.
+
+Test: Handle > Finn pris og butikk på en vare. Velg riktig merke/pakning og bekreft før lagring. Kontroller at pris og butikk vises på varen.
+
+Merk: Resultatene kan omfatte andre produktvarianter. Billigste treff er ikke nødvendigvis riktig vare. Butikk uten navn kan ikke velges. Prisene er ikke garantert oppdaterte.
+
+Kontrollert: JavaScript-syntaks og ZIP-integritet. Ikke testet mot aktiv Supabase eller Kassalapp.
