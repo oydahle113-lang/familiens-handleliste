@@ -1,0 +1,11 @@
+Familieappen v40.1.2 - prisoversikt som blir stående
+
+Rettet: Den automatiske 15-sekunders oppdateringen utsettes mens prisoversikten er åpen. Egen Lukk prisoversikt-knapp. Etter valg og lagring oppdateres handlelisten igjen.
+
+Installer: Ta sikkerhetskopi av app.js og index.html. Erstatt begge på GitHub og Commit changes. Åpne appen på nytt. Ingen SQL-endringer.
+
+Test: Handle > Finn pris og butikk > vent minst 30 sekunder > kontroller at listen er åpen > Lukk eller velg pris. Kontroller at automatisk oppdatering fungerer igjen.
+
+Merk: Mens prisoversikten er åpen utsettes automatisk synkronisering av handlelisten på denne enheten. Andre familiemedlemmer kan fortsatt handle. Ved annen manuell oppdatering kan panelet lukkes.
+
+JavaScript-syntaks og ZIP kontrollert; ikke testet mot aktiv Supabase.

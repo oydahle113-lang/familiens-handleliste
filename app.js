@@ -268,15 +268,26 @@
       priceCache.set(key,{time:Date.now(),items});
       return items;
     }
+    let activePricePanel = null;
+    function closePricePanel() {
+      if(activePricePanel){activePricePanel.hidden=true;activePricePanel.replaceChildren();activePricePanel=null;}
+    }
     async function suggestShoppingPrice(x, area) {
-      area.hidden=false;area.replaceChildren();area.textContent='Søker priser hos Kassalapp ...';
+      if(activePricePanel && activePricePanel !== area)closePricePanel();
+      activePricePanel=area;
+      area.hidden=false;area.replaceChildren();
+      const closeButton=btn('✖ Lukk prisoversikt',closePricePanel);
+      area.append(closeButton);
+      const content=document.createElement('div');area.append(content);
+      content.textContent='Søker priser hos Kassalapp ...';
       try{
         const items=await fetchPriceSuggestions(x.name);
-        area.replaceChildren();
+        if(activePricePanel !== area || !area.isConnected)return;
+        content.replaceChildren();
         const note=document.createElement('p');note.className='muted';
         note.textContent='Velg samme produkt og pakningsstørrelse. Prisene er registrerte Kassalapp-priser og kan avvike i din butikk. Pris per pakke må passe mengdeenheten i handlelisten.';
-        area.append(note);
-        if(!items.length){area.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
+        content.append(note);
+        if(!items.length){content.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
         for(const item of items.slice(0,15)){
           const line=document.createElement('div');line.className='row';
           const text=document.createElement('div');
@@ -286,11 +297,11 @@
             if(!confirm('Bruke '+kr(item.best.price)+' hos '+item.best.store+' for '+x.name+'? Kontroller at mengde og pakning stemmer.'))return;
             check(await db.from('shopping_items').update({price:item.best.price,store:item.best.store})
               .eq('id',x.id).eq('family_id',family.id));
-            await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+'.');
+            closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+'.');
           }));
-          line.append(text,choose);area.append(line);
+          line.append(text,choose);content.append(line);
         }
-      }catch(e){area.textContent='⚠️ '+(e?.message || String(e));}
+      }catch(e){if(activePricePanel===area)content.textContent='⚠️ '+(e?.message || String(e));}
     }
     async function searchAllShoppingPrices(){
       const rows=shopping.filter(x=>!x.purchased);
@@ -1661,7 +1672,7 @@
     }),
   );
   setInterval(() => {
-    if (family && !busy) refresh().catch(err);
+    if (family && !busy && !activePricePanel) refresh().catch(err);
   }, 15000);
   if ("serviceWorker" in navigator && location.protocol === "https:")
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
