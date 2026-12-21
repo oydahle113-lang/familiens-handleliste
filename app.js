@@ -255,6 +255,19 @@
         melk:['sjokolade','kokosmelk','havremelk','kaffemelk','melkesjokolade','kefir'],
         kjøttdeig:['saus','krydder','pizza','vegetar']
       };
+      // Sterke sperrer mot varer i feil kategori. Konservativt: heller ingen pris enn feil pris.
+      const freshProduce = new Set(['agurk','mango','lime','avokado','salat','tomat','paprika','banan','eple','appelsin','sitron']);
+      const categoryWords = [
+        'tonic','drikke','drikk','juice','nektar','brus','smoothie','cocktail','mocktail',
+        'soda','saft','øl','julebrus','energidrikk','iste','sirup','lemonade',
+        'gelé','gele','jelly','godteri','drops','sjokolade','dessert','iskrem',
+        'smak','aroma','topping','dressing','krydder','saus','syltet','pickles',
+        'gryte','suppe','pastasalat','bønner','bonner','chips','snacks','yoghurt',
+        'kake','muffins','kjeks','krem','syltetøy','syltetoy'
+      ];
+      if(freshProduce.has(q) && categoryWords.some(w=>title.includes(w)))return 0;
+      if(q==='ost' && ['burger','smelteost','ostepop','pastasalat','dressing','saus','kremost','pizza'].some(w=>title.includes(w)))return 0;
+      if(q==='kjøttdeig' && ['pr kg','per kg'].some(w=>title.includes(w)))return 1; // Kilopris kan ikke brukes som pakkepris.
       if((exclusions[q]||[]).some(t=>title.includes(t)))return 0;
       const found=terms.filter(t=>new RegExp('(^|[^a-zæøå])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-zæøå]|$)','i').test(title));
       if(found.length!==terms.length)return 0;
@@ -326,6 +339,9 @@
         content.append(note);
         if(!items.length){content.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
         const matched=items.filter(i=>i.matchScore>=2);
+        const warning=document.createElement('p');warning.className='muted';
+        warning.textContent='Prisforslag er ikke bekreftede varer. Kontroller merke, mengde og om beløpet gjelder pakke eller kg/liter.';
+        content.append(warning);
         if(!matched.length){const warning=document.createElement('p');warning.textContent='⚠️ Ingen sikre produktreff. Ingen pris anbefales automatisk. Søk mer spesifikt, for eksempel merke og størrelse.';content.append(warning);}
 
         for(const item of (matched.length ? matched : items.slice(0,8)).slice(0,15)){
@@ -370,9 +386,9 @@
           if(relevant.length){
             const item=relevant[0];
             const detail=document.createElement('div');detail.className='muted';
-            detail.textContent='Laveste relevante treff: '+kr(item.best.price)+' · '+item.best.store+' · '+item.label+(item.size?' · '+item.size:'')+comparableUnitPrice(item);
+            detail.textContent='Laveste mulige treff: '+kr(item.best.price)+' · '+item.best.store+' · '+item.label+(item.size?' · '+item.size:'')+comparableUnitPrice(item);
             row.append(detail);
-          }else row.append(document.createTextNode(' · Ingen sikre produkttreff / pris ikke tilgjengelig'));
+          }else row.append(document.createTextNode(' · Ingen tilstrekkelig relevante treff / pris ikke tilgjengelig'));
         }catch(e){row.append(document.createTextNode(' · Søk feilet: '+e.message));}
         results.append(row);
       }

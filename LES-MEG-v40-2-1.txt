@@ -1,0 +1,11 @@
+Familieappen v40.2.1 - strengere produktmatching
+
+NYTT: Søket på ferske råvarer som agurk, mango og salat avviser mange vanlige feiltreff (tonic, gelé, drikke, bønner, ferdigretter). Ost til burger filtreres ved generisk ostesøk. Kjøttdeig med tekst «per kg» behandles som usikkert treff. Uklare treff brukes ikke som automatisk prisforslag.
+
+VIKTIG: Matching er fortsatt regelbasert og kan ikke garantere riktig produkt. Pris per kg er ikke nødvendigvis pakkepris. Kontroller manuelt før lagring. En valgt pris lagres fortsatt bare etter bekreftelse. Eksisterende bilder og handlemåter er beholdt.
+
+INSTALLER: Ta sikkerhetskopi av app.js og index.html. Erstatt begge på GitHub Pages og Commit changes. Oppdater mobilen. Ingen SQL-endringer.
+
+TEST: Handle > Søk prisforslag. Sjekk at «Mango Jelly», «Agurk & Vannmelon Tonic» og «Salat-/grytebønner» ikke blir foreslått som råvarer. Test også prissøk, bilder, butikkgruppering og én butikk.
+
+JavaScript-syntaks og ZIP-integritet kontrollert, men ikke testet mot aktiv Supabase.
