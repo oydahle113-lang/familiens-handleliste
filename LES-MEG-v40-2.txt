@@ -1,0 +1,11 @@
+Familieappen 40.2 - handlemåter
+
+NYTT: Velg Vanlig liste, Fordelt etter butikk eller Handle alt i én butikk. Gruppering viser eksisterende pris- og butikkvalg; én-butikk-visning samler varene og viser bare priser som faktisk er registrert i valgt butikk. Bytte av visning endrer ikke handleliste, bilder eller avkryssinger.
+
+VIKTIG BEGRENSNING: Appen kan ennå ikke beregne komplett sammenlignbar totalsum eller merkostnad for alle butikker uten bekreftede priser for samme produkter i hver butikk. Den viser derfor kjent delsum og antall varer uten pris, og oppgir ikke oppdiktede totalsummer. Dette er en første versjon av butikkgruppering og én-butikk-valg, ikke automatisk optimalisert handletur.
+
+INSTALLER: Ta sikkerhetskopi av app.js og index.html. Erstatt begge på GitHub Pages og Commit changes. Oppdater nettleser/hjemskjermapp. Ingen SQL-endringer.
+
+TEST: Handle > Velg handlemåte > Fordelt etter butikk. Bytt til Handle alt i én butikk, velg REMA 1000. Kontroller at alle varer fortsatt vises og at avkryssinger ikke endres. Bytt tilbake. Test også prissøk og bilder.
+
+JavaScript-syntaks og ZIP er kontrollert; ikke testet mot aktiv Supabase.

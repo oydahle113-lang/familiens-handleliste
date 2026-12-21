@@ -897,6 +897,41 @@
     [...new Set([...locations.map(x=>x.name)])].filter(Boolean).sort().forEach(x=>sel.add(new Option(x,x)));
     sel.value=old;
   }
+  // v40.2: Visningsmodus endrer aldri shopping_items eller avkryssinger.
+  function renderTripSummary(rows) {
+    const mode=$('tripMode')?.value || 'normal';
+    const selected=$('tripStore')?.value || '';
+    const storeChoice=$('tripStore');
+    if(storeChoice){
+      const old=storeChoice.value;
+      const stores=[...new Set([...shopping.map(x=>x.store), 'REMA 1000','KIWI','Extra','MENY','Coop'].filter(Boolean))].sort();
+      storeChoice.replaceChildren(new Option('Velg butikk',''));
+      stores.forEach(name=>storeChoice.add(new Option(name,name)));
+      storeChoice.value=stores.includes(old)?old:'';
+      storeChoice.hidden=mode!=='single';
+      $('tripStoreLabel').hidden=mode!=='single';
+    }
+    const note=$('tripSummary');if(!note)return;
+    note.replaceChildren();
+    if(mode==='normal'){note.hidden=true;return;}
+    note.hidden=false;
+    const active=rows.filter(x=>!x.purchased);
+    const priced=active.filter(x=>Number.isFinite(Number(x.price)) && x.price!=null && x.store);
+    const total=arr=>arr.reduce((v,x)=>v+Number(x.price)*Number(x.quantity),0);
+    const line=document.createElement('p');
+    if(mode==='group'){
+      line.textContent='Fordelt etter registrert butikk. '+priced.length+' av '+active.length+' gjenstående varelinjer har pris og butikk. Registrert delsum: '+kr(total(priced))+'.';
+    }else if(!selected){line.textContent='Velg en butikk. Alle varer vises samlet, men priser fra andre butikker brukes ikke.';}
+    else{
+      const known=priced.filter(x=>x.store===selected);
+      line.textContent='Alt i '+selected+': '+known.length+' av '+active.length+' gjenstående varelinjer har bekreftet pris i valgt butikk. Kjent delsum: '+kr(total(known))+'.';
+      if(known.length!==active.length)line.textContent+=' Totalpris og merkostnad kan ikke beregnes før alle varer har pris i denne butikken.';
+    }
+    note.append(line);
+    const caution=document.createElement('small');caution.textContent='Prisene er registrerte varepriser, ikke garanterte dagspriser. Bytt visning uten å endre varer eller kjøpt-status.';
+    note.append(caution);
+  }
+  ['tripMode','tripStore'].forEach(id=>$(id)?.addEventListener('change',render));
   function render() {
     const list = $("items");
     list.replaceChildren();
@@ -904,6 +939,8 @@
     const visibleShopping = shopping.filter(
       (x) => !storeFilter || (x.store || "") === storeFilter,
     );
+    const tripMode=$('tripMode')?.value || 'normal';
+    const groupNodes=new Map();
     visibleShopping.forEach((x) => {
       const row = document.createElement("div");
       row.className = "row";
@@ -966,10 +1003,20 @@
         actions.append(shoppingPhotoControls(x));
       if (x.image_path || x.image_url) { imageFor(x).then(url=>{if(url){row.prepend(imageNode(url,x.name));row.style.display="flow-root";}}); }
         row.append(title, sub, actions, priceArea);
-        list.append(row);
+        if(tripMode==='group'){
+          const store=x.store || 'Butikk ikke valgt';
+          if(!groupNodes.has(store)){
+            const section=document.createElement('section');section.className='card';
+            section.style.marginBottom='12px';
+            const heading=document.createElement('h4');heading.textContent='🏪 '+store;
+            section.append(heading);list.append(section);groupNodes.set(store,section);
+          }
+          groupNodes.get(store).append(row);
+        }else list.append(row);
     });
     if (!visibleShopping.length)
       list.textContent = "Ingen varer for valgt butikk.";
+    renderTripSummary(visibleShopping);
     const storeSelect = $("shopStoreFilter");
     if (storeSelect) {
       const chosen = storeSelect.value;
