@@ -157,6 +157,7 @@
       if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
     });
     render();
+    if(typeof loadSavedLists === "function") await loadSavedLists();
     if(typeof loadQuick === "function") await loadQuick();
   }
   function showBestOffer() {
@@ -1565,5 +1566,133 @@
   }, 15000);
   if ("serviceWorker" in navigator && location.protocol === "https:")
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+
+  // v40.0 - Familiedelte middagsmaler og lagrede handlelister.
+  let savedLists=[], activeSavedList=null, savedListItems=[];
+  const savedUI=document.createElement('details');
+  savedUI.id='savedListsPanel';savedUI.className='card';
+  savedUI.innerHTML=`<summary style="cursor:pointer;font-weight:bold">📋 Lagrede handlelister og middagsmaler</summary>
+    <div style="padding-top:12px"><div class="actions"><button type="button" id="savedNew">➕ Ny liste</button><button type="button" id="savedReload">Oppdater</button></div>
+    <div id="savedListOverview" aria-live="polite"></div>
+    <div id="savedEditor" hidden>
+      <hr><label for="savedName">Listenavn</label><input id="savedName" maxlength="120" placeholder="For eksempel Taco fredag">
+      <label for="savedType">Type</label><select id="savedType"><option value="middag">Middagsmal</option><option value="handleliste">Handleliste</option></select>
+      <div class="actions"><button type="button" id="savedSave">💾 Lagre liste</button><button type="button" id="savedClose">Lukk</button></div>
+      <h4>Ingredienser / varer</h4><div id="savedItemRows"></div>
+      <label for="savedItemName">Produkt</label><input id="savedItemName" maxlength="150" placeholder="For eksempel kjøttdeig">
+      <div class="grid"><div><label for="savedItemQty">Mengde</label><input id="savedItemQty" type="number" min="0.001" max="999999" step="any" value="1"></div>
+      <div><label for="savedItemUnit">Enhet</label><select id="savedItemUnit"><option>stk</option><option>pakker</option><option>kg</option><option>g</option><option>liter</option><option>dl</option><option>poser</option></select></div></div>
+      <button type="button" id="savedAddItem">➕ Legg til produkt</button>
+      <button type="button" id="savedTransfer" class="primary wide">🛒 Legg hele listen til handlelisten</button>
+      <p class="muted">Ved overføring får du velge hva som skal skje med varer som allerede finnes.</p>
+    </div></div>`;
+  const shopSection=$('shop');
+  shopSection.insertBefore(savedUI,shopSection.firstElementChild?.nextSibling||null);
+  function savedStatus(t){msg(t);}
+  async function loadSavedLists(){
+    if(!family)return;
+    savedLists=check(await db.from('saved_lists').select('*').eq('family_id',family.id).order('updated_at',{ascending:false}));
+    renderSavedLists();
+  }
+  function renderSavedLists(){
+    const box=$('savedListOverview');box.replaceChildren();
+    if(!savedLists.length)box.textContent='Ingen lagrede lister ennå.';
+    savedLists.forEach(x=>{
+      const row=document.createElement('div');row.className='row';
+      const label=document.createElement('strong');label.textContent=(x.type==='middag'?'🍽️ ':'🛒 ')+x.name;
+      const actions=document.createElement('div');actions.className='actions';
+      actions.append(btn('Åpne / rediger',()=>run(()=>openSavedList(x))),btn('🗑️ Slett',()=>run(async()=>{
+        if(!confirm('Slette listen «'+x.name+'»? Varer i aktiv handleliste blir ikke slettet.'))return;
+        check(await db.from('saved_lists').delete().eq('id',x.id).eq('family_id',family.id));
+        if(activeSavedList?.id===x.id){activeSavedList=null;$('savedEditor').hidden=true;}
+        await loadSavedLists();
+      })));
+      row.append(label,actions);box.append(row);
+    });
+  }
+  async function openSavedList(x){
+    activeSavedList=x||null;
+    $('savedEditor').hidden=false;
+    $('savedName').value=x?.name||'';$('savedType').value=x?.type||'middag';
+    savedListItems=x?check(await db.from('saved_list_items').select('*').eq('list_id',x.id).order('sort_order')):[];
+    $('savedTransfer').hidden=!x;
+    renderSavedItems();savedUI.open=true;
+  }
+  function renderSavedItems(){
+    const box=$('savedItemRows');box.replaceChildren();
+    if(!savedListItems.length)box.textContent='Ingen produkter registrert.';
+    savedListItems.forEach(x=>{
+      const row=document.createElement('div');row.className='row';
+      const label=document.createElement('span');label.textContent=`${x.name} · ${x.quantity} ${x.unit}`;
+      const actions=document.createElement('div');actions.className='actions';
+      actions.append(btn('✏️ Endre',()=>run(async()=>{
+        const name=prompt('Produktnavn',x.name);if(name===null)return;
+        const qty=prompt('Mengde',String(x.quantity));if(qty===null)return;
+        const unit=prompt('Enhet',x.unit);if(unit===null)return;
+        const n=Number(qty.replace(',','.'));
+        if(!name.trim()||name.trim().length>150||!Number.isFinite(n)||n<=0||n>999999||!unit.trim()||unit.length>30)throw Error('Ugyldig produkt, mengde eller enhet.');
+        check(await db.from('saved_list_items').update({name:name.trim(),quantity:n,unit:unit.trim()}).eq('id',x.id).eq('list_id',activeSavedList.id));
+        await openSavedList(activeSavedList);
+      })),btn('Fjern',()=>run(async()=>{
+        if(!confirm('Fjerne '+x.name+' fra malen?'))return;
+        check(await db.from('saved_list_items').delete().eq('id',x.id).eq('list_id',activeSavedList.id));
+        await openSavedList(activeSavedList);
+      })));
+      row.append(label,actions);box.append(row);
+    });
+  }
+  async function saveSavedList(){
+    const name=$('savedName').value.trim(),type=$('savedType').value;
+    if(!name||name.length>120)throw Error('Skriv et listenavn på maks 120 tegn.');
+    const data={name,type};
+    if(activeSavedList){
+      check(await db.from('saved_lists').update(data).eq('id',activeSavedList.id).eq('family_id',family.id));
+      activeSavedList={...activeSavedList,...data};
+    }else{
+      activeSavedList=check(await db.from('saved_lists').insert({...data,family_id:family.id,created_by:user.id}).select('*').single());
+    }
+    $('savedTransfer').hidden=false;
+    await loadSavedLists();savedStatus('✅ Listen er lagret.');
+  }
+  async function addSavedListItem(){
+    if(!activeSavedList)await saveSavedList();
+    const name=$('savedItemName').value.trim(),quantity=Number($('savedItemQty').value),unit=$('savedItemUnit').value;
+    if(!name||name.length>150||!Number.isFinite(quantity)||quantity<=0||quantity>999999)throw Error('Oppgi gyldig produkt og mengde.');
+    check(await db.from('saved_list_items').insert({list_id:activeSavedList.id,name,quantity,unit,sort_order:savedListItems.length}));
+    $('savedItemName').value='';$('savedItemQty').value='1';
+    await openSavedList(activeSavedList);await loadSavedLists();
+  }
+  async function transferSavedList(){
+    if(!activeSavedList||!savedListItems.length)throw Error('Legg til produkter i listen først.');
+    const choice=prompt('Varer som allerede finnes på handlelisten:\n1 = Behold eksisterende (ikke legg til)\n2 = Slå sammen like varer og enheter\n3 = Legg til alle separat','2');
+    if(choice===null)return;
+    if(!['1','2','3'].includes(choice))throw Error('Velg 1, 2 eller 3.');
+    const confirmText=savedListItems.map(x=>`${x.name}: ${x.quantity} ${x.unit}`).join('\n');
+    if(!confirm('Legg følgende varer i handlelisten?\n\n'+confirmText))return;
+    // Refresh first, then work on a local copy so duplicates within the same template are also handled.
+    await refresh();
+    const current=shopping.map(x=>({...x}));let added=0,updated=0,skipped=0;
+    for(const x of savedListItems){
+      const match=current.find(y=>!y.purchased&&norm(y.name)===norm(x.name)&&y.unit===x.unit);
+      if(match&&choice==='1'){skipped++;continue;}
+      if(match&&choice==='2'){
+        const amount=Number(match.quantity)+Number(x.quantity);
+        check(await db.from('shopping_items').update({quantity:amount}).eq('id',match.id).eq('family_id',family.id));
+        match.quantity=amount;updated++;continue;
+      }
+      const inserted=check(await db.from('shopping_items').insert({family_id:family.id,name:x.name,quantity:x.quantity,unit:x.unit,store:'',price:null,added_by:user.id,image_path:x.image_path||null}).select('*').single());
+      current.push(inserted);added++;
+    }
+    await refresh();
+    savedStatus(`✅ ${added} lagt til, ${updated} oppdatert, ${skipped} beholdt. Malen er bevart.`);
+  }
+  $('savedNew').addEventListener('click',()=>run(()=>openSavedList(null)));
+  $('savedReload').addEventListener('click',()=>run(loadSavedLists));
+  $('savedSave').addEventListener('click',()=>run(saveSavedList));
+  $('savedClose').addEventListener('click',()=>{$('savedEditor').hidden=true;activeSavedList=null;});
+  $('savedAddItem').addEventListener('click',()=>run(addSavedListItem));
+  $('savedTransfer').addEventListener('click',()=>run(transferSavedList));
+  // Last inn når familiens aktive data er oppdatert.
+
   init().catch(err);
 })();

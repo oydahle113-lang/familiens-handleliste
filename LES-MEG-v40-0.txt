@@ -1,0 +1,22 @@
+FAMILIEAPP v40.0 - LAGREDE HANDLELISTER OG MIDDAGSMALER
+
+Bygget på v39.4. Inneholder app.js, index.html og SQL.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av nåværende app.js og index.html og Supabase-data.
+2. Kjør 40-0-oppdater-database.sql i Supabase SQL Editor (bare dersom den ikke allerede er kjørt).
+3. Last opp app.js og index.html fra ZIP til GitHub og Commit changes.
+4. Oppdater appen på mobil. Under Handle finnes «Lagrede handlelister og middagsmaler».
+
+BRUK
+- Ny liste, skriv navn og type, lagre.
+- Legg til varer med mengde og enhet. Rediger eller fjern hver vare.
+- Åpne lagret liste og velg «Legg hele listen til handlelisten».
+- Velg håndtering av eksisterende varer: behold, slå sammen eller legg til separat.
+- Malen beholdes etter overføring.
+
+VIKTIG
+- Prissøk, butikkgruppering og lagerkontroll kommer i senere versjoner.
+- Overføring skjer i flere operasjoner. Ved nettverksfeil: kontroller handlelisten før du forsøker på nytt.
+- Ingen eksisterende tabeller slettes av SQL.
+- JavaScript er syntakskontrollert, men ikke testet mot aktiv Supabase.
