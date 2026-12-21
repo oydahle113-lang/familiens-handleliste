@@ -220,6 +220,92 @@
       }),
     );
   }
+    // v40.1: Prisforslag fra eksisterende Kassalapp Edge Function.
+    // Forslag lagres ikke automatisk: bruker bekrefter riktig produkt og pakning.
+    const priceCache = new Map();
+    function priceCandidates(entry) {
+      const product = entry?.product || entry || {};
+      const candidates = Array.isArray(product.prices) ? product.prices :
+        Array.isArray(entry?.prices) ? entry.prices : [];
+      if (product.current_price != null) candidates.push({current_price:product.current_price,store:product.store});
+      else if (!candidates.length && product.price != null) candidates.push({price:product.price,store:product.store || product.store_name});
+      const storeName = v => typeof v === 'string' ? v : v && typeof v === 'object' ?
+        String(v.name || v.store_name || v.chain || v.vendor || v.code || '') : '';
+      return candidates.map(v => ({price:Number(v.price ?? v.current_price ?? v.amount),
+        store:storeName(v.store || v.store_name || v.vendor || product.store)}))
+        .filter(v => Number.isFinite(v.price) && v.price >= 0 && v.store && v.store !== 'Butikk ikke oppgitt');
+    }
+    async function fetchPriceSuggestions(name) {
+      const key = norm(name);
+      if (key.length < 2) throw Error('Varenavnet må ha minst 2 tegn.');
+      const cached=priceCache.get(key);
+      if(cached && Date.now()-cached.time < 5*60*1000)return cached.items;
+      const res=await db.functions.invoke('kassalapp-priser',{body:{vare:name}});
+      if(res.error)throw Error('Kassalapp-søk feilet: '+res.error.message);
+      if(res.data?.error)throw Error(String(res.data.error));
+      const raw=Array.isArray(res.data?.produkter)?res.data.produkter:Array.isArray(res.data?.data)?res.data.data:[];
+      const items=[];
+      for(const entry of raw.slice(0,60)){
+        const product=entry?.product || entry;
+        const label=String(product?.name || product?.product_name || product?.title || '').trim();
+        if(!label)continue;
+        const size=String(product?.weight || product?.size || product?.package_size || '');
+        const brand=String(product?.brand || product?.brand_name || '');
+        const prices=priceCandidates(entry).sort((a,b)=>a.price-b.price);
+        if(prices.length)items.push({label,size,brand,best:prices[0]});
+      }
+      items.sort((a,b)=>a.best.price-b.best.price);
+      priceCache.set(key,{time:Date.now(),items});
+      return items;
+    }
+    async function suggestShoppingPrice(x, area) {
+      area.hidden=false;area.replaceChildren();area.textContent='Søker priser hos Kassalapp ...';
+      try{
+        const items=await fetchPriceSuggestions(x.name);
+        area.replaceChildren();
+        const note=document.createElement('p');note.className='muted';
+        note.textContent='Velg samme produkt og pakningsstørrelse. Prisene er registrerte Kassalapp-priser og kan avvike i din butikk. Pris per pakke må passe mengdeenheten i handlelisten.';
+        area.append(note);
+        if(!items.length){area.append(document.createTextNode('Ingen pris med oppgitt butikk tilgjengelig.'));return;}
+        for(const item of items.slice(0,8)){
+          const line=document.createElement('div');line.className='row';
+          const text=document.createElement('div');
+          text.textContent=[item.label,item.brand,item.size].filter(Boolean).join(' · ')+' | '+kr(item.best.price)+' hos '+item.best.store;
+          const choose=btn('Bruk denne prisen og butikken',()=>run(async()=>{
+            if(!confirm('Bruke '+kr(item.best.price)+' hos '+item.best.store+' for '+x.name+'? Kontroller at mengde og pakning stemmer.'))return;
+            check(await db.from('shopping_items').update({price:item.best.price,store:item.best.store})
+              .eq('id',x.id).eq('family_id',family.id));
+            await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+'.');
+          }));
+          line.append(text,choose);area.append(line);
+        }
+      }catch(e){area.textContent='⚠️ '+(e?.message || String(e));}
+    }
+    async function searchAllShoppingPrices(){
+      const rows=shopping.filter(x=>!x.purchased);
+      const results=$('allPriceResults');results.hidden=false;results.replaceChildren();
+      if(!rows.length){results.textContent='Ingen varer som gjenstår.';return;}
+      const names=[...new Set(rows.map(x=>x.name))].slice(0,20);
+      const status=document.createElement('p');results.append(status);
+      for(let i=0;i<names.length;i++){
+        status.textContent='Søker '+(i+1)+' av '+names.length+' varer ...';
+        const row=document.createElement('div');row.className='row';
+        const title=document.createElement('strong');title.textContent=names[i];row.append(title);
+        try{
+          const found=await fetchPriceSuggestions(names[i]);
+          if(found.length){
+            const item=found[0];
+            const detail=document.createElement('div');detail.className='muted';
+            detail.textContent='Laveste treff: '+kr(item.best.price)+' · '+item.best.store+' · '+item.label+(item.size?' · '+item.size:'');
+            row.append(detail);
+          }else row.append(document.createTextNode(' · Pris ikke tilgjengelig'));
+        }catch(e){row.append(document.createTextNode(' · Søk feilet: '+e.message));}
+        results.append(row);
+      }
+      status.textContent='Søk ferdig. Dette er forslag, ikke automatisk bekreftede varepriser. Bruk «Finn pris og butikk» på en vare for å velge korrekt produkt.';
+      if(names.length<new Set(rows.map(x=>x.name)).size)status.textContent+=' Kun de første 20 varenavnene er søkt.';
+    }
+    $('allPriceSearch')?.addEventListener('click',()=>run(searchAllShoppingPrices));
   function person(id) {
     return (
       members.find((x) => x.user_id === id)?.display_name || "Familiemedlem"
@@ -801,10 +887,12 @@
           }),
         ),
       );
-      actions.append(shoppingPhotoControls(x));
+        const priceArea=document.createElement('div');priceArea.className='notice';priceArea.hidden=true;
+        actions.append(btn('🔎 Finn pris og butikk',()=>run(()=>suggestShoppingPrice(x,priceArea))));
+        actions.append(shoppingPhotoControls(x));
       if (x.image_path || x.image_url) { imageFor(x).then(url=>{if(url){row.prepend(imageNode(url,x.name));row.style.display="flow-root";}}); }
-      row.append(title, sub, actions);
-      list.append(row);
+        row.append(title, sub, actions, priceArea);
+        list.append(row);
     });
     if (!visibleShopping.length)
       list.textContent = "Ingen varer for valgt butikk.";

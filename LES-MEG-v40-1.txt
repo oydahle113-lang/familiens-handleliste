@@ -1,0 +1,24 @@
+Familieappen v40.1 - Kassalapp prisforslag
+
+Innhold: app.js, index.html
+Ingen SQL-endringer kreves. Bruker eksisterende Supabase Edge Function kassalapp-priser.
+
+NYTT:
+- Finn pris og butikk på hver handlelistevare.
+- Søk prisforslag for opptil 20 unike varer på handlelisten.
+- Bekreft valgt produkt før pris og butikk lagres.
+- Manglende priser og feil merkes. Ingen pris oppdiktes.
+
+INSTALLASJON:
+1. Ta sikkerhetskopi av nåværende app.js og index.html.
+2. Erstatt begge filene i GitHub Pages-prosjektet og commit.
+3. Oppdater nettsiden på mobilen. Ved gammel versjon, lukk hjemskjermappen og åpne nettleseren.
+4. Test én vare: Handle > Finn pris og butikk > velg riktig produkt og størrelse.
+5. Kontroller at eksisterende middagsmaler, lager og hurtigknapper virker.
+
+BEGRENSNINGER:
+- Kassalapp-resultater kan være mangelfulle eller utdaterte.
+- Første billigste treff er ikke nødvendigvis samme vare eller pakning.
+- Totalpris er kun pålitelig når mengdeenheter tilsvarer valgt produkt.
+- Ingen automatisk lagring av prisforslag; bruker må bekrefte.
+- Ikke testet mot aktiv Supabase-database.
