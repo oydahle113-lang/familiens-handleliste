@@ -1,0 +1,16 @@
+FAMILIEAPP v39.3 - BILDER PÅ HURTIGKNAPPER
+
+Bygget videre på v39.2. Denne pakken er ment for installasjoner der v39.2 SQL allerede er kjørt.
+
+1. Ta sikkerhetskopi av eksisterende app.js og index.html i GitHub.
+2. Kjør 39-3-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub og velg Commit changes.
+4. Oppdater appen på mobil (eventuelt tøm nettleserbuffer).
+5. Under Lager > Administrer hurtigknapper: velg Endre eller Ny hurtigknapp.
+6. Velg Ta bilde eller Velg bilde og lagre. Bildet vises på knappen og følger med ved hurtigregistrering.
+
+Støtter JPG, PNG og WebP, maks 4 MB. Bilde lagres i eksisterende privat family-images-bøtte.
+Ingen eksisterende hurtigknapper eller produktbilder slettes av SQL-endringen.
+
+TEST: Opprett en testknapp med bilde. Sjekk bilde på knappen og på lagervaren etter trykk. Test også å endre og fjerne bilde.
+Koden er syntakskontrollert, men ikke testet mot aktiv Supabase.

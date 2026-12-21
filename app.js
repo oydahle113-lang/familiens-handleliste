@@ -1207,6 +1207,22 @@
     ["🍝","Pasta",1,"pakker","Kjøkkenskap"],["🍚","Ris",1,"pakker","Kjøkkenskap"]
   ];
   let quickItems=[];
+  let quickPhotoFile=null;
+  let quickPhotoPath=null;
+  let quickPhotoRemoved=false;
+  let quickPreviewUrl=null;
+  async function quickPhotoView(path, target) {
+    if(!path)return;
+    const url=await imageFor({image_path:path});
+    if(url && target.isConnected) {target.src=url;target.hidden=false;}
+  }
+  function updateQuickPreview(){
+    const img=$("quickPhotoPreview");
+    if(quickPreviewUrl){URL.revokeObjectURL(quickPreviewUrl);quickPreviewUrl=null;}
+    img.removeAttribute("src");img.hidden=true;
+    if(quickPhotoFile){quickPreviewUrl=URL.createObjectURL(quickPhotoFile);img.src=quickPreviewUrl;img.hidden=false;}
+    else if(quickPhotoPath&&!quickPhotoRemoved)quickPhotoView(quickPhotoPath,img).catch(()=>{});
+  }
   async function loadQuick() {
     const res=await db.from("quick_stock_buttons").select("*").eq("family_id",family.id).order("sort_order").order("created_at");
     quickItems=check(res);
@@ -1224,10 +1240,18 @@
   }
   function renderQuick() {
     const box=$("quick");box.replaceChildren();
-    quickItems.forEach(x=>box.append(btn(`${x.emoji||"📦"} ${x.name}`,()=>run(async()=>{
-      await addStock(x.name,Number(x.quantity),x.unit,x.location);
-      msg(`✅ ${x.quantity} ${x.unit} ${x.name} lagt til i ${x.location}`);
-    }))));
+    quickItems.forEach(x=>{
+      const button=btn(`${x.emoji||"📦"} ${x.name}`,()=>run(async()=>{
+        await addStock(x.name,Number(x.quantity),x.unit,x.location,null,x.image_path||null);
+        msg(`✅ ${x.quantity} ${x.unit} ${x.name} lagt til i ${x.location}`);
+      }));
+      if(x.image_path){
+        const img=document.createElement("img");img.alt="";img.hidden=true;
+        img.style.cssText="width:42px;height:42px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:7px";
+        button.prepend(img);quickPhotoView(x.image_path,img).catch(()=>{});
+      }
+      box.append(button);
+    });
     const editor=$("quickEditorList");editor.replaceChildren();
     quickItems.forEach((x,i)=>{
       const row=document.createElement("div");row.className="row";
@@ -1248,6 +1272,8 @@
     $("quickId").value=x?.id||"";$("quickName").value=x?.name||"";
     $("quickEmoji").value=x?.emoji||"📦";$("quickQuantity").value=x?.quantity||1;
     $("quickUnit").value=x?.unit||"stk";$("quickLocation").value=x?.location||"Kjøkkenskap";
+    quickPhotoFile=null;quickPhotoPath=x?.image_path||null;quickPhotoRemoved=false;
+    $("quickCamera").value="";$("quickGallery").value="";updateQuickPreview();
     $("quickEditor").open=true;
   }
   async function moveQuick(x,index) {
@@ -1257,6 +1283,15 @@
     for(let i=0;i<ids.length;i++)check(await db.from("quick_stock_buttons").update({sort_order:i}).eq("id",ids[i]).eq("family_id",family.id));
     await loadQuick();
   }
+  for(const id of ["quickCamera","quickGallery"]){
+    $(id).addEventListener("change",e=>{
+      const file=e.target.files?.[0];if(!file)return;
+      quickPhotoFile=file;quickPhotoRemoved=false;updateQuickPreview();
+    });
+  }
+  $("quickTakePhoto").addEventListener("click",()=>$("quickCamera").click());
+  $("quickChoosePhoto").addEventListener("click",()=>$("quickGallery").click());
+  $("quickRemovePhoto").addEventListener("click",()=>{quickPhotoFile=null;quickPhotoPath=null;quickPhotoRemoved=true;updateQuickPreview();});
   $("quickNew").addEventListener("click",()=>fillQuick(null));
   $("quickCancel").addEventListener("click",()=>fillQuick(null));
   $("quickSave").addEventListener("click",()=>run(async()=>{
@@ -1264,8 +1299,13 @@
     const unit=$("quickUnit").value,location=$("quickLocation").value,id=$("quickId").value;
     if(!name||name.length>100||!Number.isFinite(quantity)||quantity<=0||quantity>9999||!location)throw Error("Oppgi gyldig navn, antall og lagringssted.");
     const data={name,emoji,quantity,unit,location};
-    if(id)check(await db.from("quick_stock_buttons").update(data).eq("id",id).eq("family_id",family.id));
-    else check(await db.from("quick_stock_buttons").insert({...data,family_id:family.id,sort_order:quickItems.length}));
+    let uploaded=null;
+    if(quickPhotoFile){uploaded=await uploadPhoto(quickPhotoFile);data.image_path=uploaded;}
+    else if(quickPhotoRemoved)data.image_path=null;
+    try{
+      if(id)check(await db.from("quick_stock_buttons").update(data).eq("id",id).eq("family_id",family.id));
+      else check(await db.from("quick_stock_buttons").insert({...data,family_id:family.id,sort_order:quickItems.length}));
+    }catch(e){if(uploaded)await db.storage.from("family-images").remove([uploaded]);throw e;}
     fillQuick(null);await loadQuick();msg("✅ Hurtigknapp lagret.");
   }));
   loadQuick().catch(e=>msg("Kunne ikke laste hurtigknapper: " + e.message));
