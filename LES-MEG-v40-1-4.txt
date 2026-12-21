@@ -1,0 +1,11 @@
+Familieappen v40.1.4 - mer relevante prisforslag
+
+NYTT: Relevante produktnavn prioriteres fremfor ren laveste pris. Kjente feiltreff (for eksempel syltet agurk ved søk på agurk) filtreres. Usikre treff merkes og kan ikke velges direkte. Pris per kg/liter beregnes bare ved enkel, gjenkjennelig pakningsstørrelse. Bilder, butikker, middagsmaler og eksisterende lagerfunksjoner beholdes.
+
+VIKTIG: Dette er enkel regelbasert matching, ikke garantert produktidentifikasjon. Se alltid på merke, pakningsstørrelse og butikk. Sammenlign ikke ulike varer automatisk.
+
+INSTALLASJON: Ta sikkerhetskopi av app.js og index.html. Erstatt begge på GitHub og Commit changes. Oppdater mobilen. Ingen SQL-endringer.
+
+TEST: Bruk Søk prisforslag for handlelisten. Sjekk agurk, mango, ost, lime og kjøttdeig. Åpne Finn pris og butikk på én vare og velg riktig produkt. Kontroller bilde og pris etter oppdatering.
+
+Kode syntakskontrollert og ZIP kontrollert. Ikke testet mot aktiv Supabase eller Kassalapp.
