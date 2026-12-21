@@ -262,7 +262,10 @@
         const size=String(product.weight || product.size || product.package_size || '');
         const brand=String(product.brand || product.brand_name || '');
         const prices=priceCandidates(entry);
-        if(prices.length)items.push({label,size,brand,best:prices[0],prices});
+        const imageValue=typeof product.image === 'string' ? product.image :
+          product.image && typeof product.image === 'object' ? (product.image.url || product.image.src || '') : '';
+        const imageUrl=safeImage(imageValue);
+        if(prices.length)items.push({label,size,brand,best:prices[0],prices,imageUrl});
       }
       items.sort((a,b)=>a.best.price-b.best.price);
       priceCache.set(key,{time:Date.now(),items});
@@ -292,10 +295,20 @@
           const line=document.createElement('div');line.className='row';
           const text=document.createElement('div');
           text.textContent=[item.label,item.brand,item.size].filter(Boolean).join(' · ')+' | '+kr(item.best.price)+' hos '+item.best.store;
+          if(item.imageUrl){
+            const preview=document.createElement('img');preview.src=item.imageUrl;
+            preview.alt='Produktbilde: '+item.label;preview.loading='lazy';
+            preview.referrerPolicy='no-referrer';
+            preview.style.cssText='width:56px;height:56px;object-fit:contain;border-radius:8px;margin-right:8px';
+            line.prepend(preview);
+          }
           const choose=btn('Bruk denne prisen og butikken',()=>run(async()=>{
             if(item.best.store === 'Butikk ikke oppgitt'){msg('Butikk mangler for dette treffet. Velg et annet produkt.');return;}
             if(!confirm('Bruke '+kr(item.best.price)+' hos '+item.best.store+' for '+x.name+'? Kontroller at mengde og pakning stemmer.'))return;
-            check(await db.from('shopping_items').update({price:item.best.price,store:item.best.store})
+            // Behold eget bilde (image_path) eller tidligere valgt bilde (image_url).
+            const updates={price:item.best.price,store:item.best.store};
+            if(!x.image_path && !x.image_url && item.imageUrl)updates.image_url=item.imageUrl;
+            check(await db.from('shopping_items').update(updates)
               .eq('id',x.id).eq('family_id',family.id));
             closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+'.');
           }));

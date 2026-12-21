@@ -1,0 +1,11 @@
+Familieappen v40.1.3 - Kassalapp-bilder i handlelisten
+
+NYTT: Prisforslag viser produktbilde når Kassalapp har en HTTPS-bildeadresse. Når riktig produkt velges, lagres bilde-URL sammen med pris og butikk. Eget bilde (image_path) eller tidligere bilde (image_url) blir ikke overskrevet. Eksisterende overføring til matlager bruker image_url/image_path.
+
+INSTALLER: Ta sikkerhetskopi av app.js og index.html. Erstatt begge på GitHub, commit, og oppdater appen.
+
+SQL: Ingen nye endringer dersom shopping_items.image_url allerede finnes. Hvis databasen mangler feltet, kjør 40-1-3-oppdater-database.sql før du bruker funksjonen.
+
+TEST: Handle > Finn pris og butikk > velg produkt med bilde. Kontroller bilde på handlelisten, oppdater siden, og kontroller igjen. Prøv også et produkt med eget kamerabilde og bekreft at det ikke overskrives.
+
+MERK: Bilder fra Kassalapp er eksterne lenker og kan slutte å virke hvis leverandøren endrer dem. Kode og ZIP er kontrollert, men ikke testet mot aktiv Supabase.
