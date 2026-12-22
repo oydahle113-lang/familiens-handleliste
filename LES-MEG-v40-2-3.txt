@@ -1,0 +1,16 @@
+Familieappen v40.2.3 - GTIN-diagnose og tryggere lagring
+
+Denne oppdateringen viser om Kassalapp-treff har gyldig GTIN, mangler GTIN eller har et nummer med ugyldig format/kontrollsiffer. Den sjekker flere mulige felt og beholder eksisterende GTIN dersom et nytt treff mangler nummer. Prisberegning og bildelogikk er uendret.
+
+INSTALLER:
+1. Ta sikkerhetskopi av gjeldende app.js og index.html.
+2. Erstatt begge filer i GitHub Pages og Commit changes.
+3. Lukk appen, åpne i Safari, oppdater siden.
+4. Gå til Handle > Finn pris og butikk > Hvetemel. Se etter GTIN eller forklaring ved hvert treff.
+5. Velg riktig produkt, bekreft og kontroller GTIN på handlelistevaren.
+
+Ingen ny SQL nødvendig dersom v40.2.2-SQL er kjørt.
+
+VIKTIG: Edge Function sender hele produkter-listen videre, og Supabase-loggen viste EAN for hvetemel. Det er ikke bekreftet at samme felt finnes i alle svar. Produktdata må fortsatt kontrolleres før pris velges.
+
+Syntakskontrollert og ZIP-integritet kontrollert; ikke testet mot aktiv Supabase.

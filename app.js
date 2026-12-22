@@ -293,6 +293,19 @@
       for(let i=t.length-2,m=3;i>=0;i--,m=m===3?1:3)sum+=Number(t[i])*m;
       return (10-sum%10)%10===Number(t.at(-1))?t:null;
     }
+    function gtinDetails(entry){
+      const product=entry?.product || entry || {};
+      const candidates=[product.ean,product.gtin,product.barcode,product.ean13,
+        product.ean_code,product.gtin13,product.product_ean,
+        entry?.ean,entry?.gtin,entry?.barcode,entry?.ean13];
+      for(const value of candidates){
+        if(value===undefined || value===null || String(value).trim()==='')continue;
+        const raw=String(value).trim();
+        const gtin=validGtin(raw);
+        return {gtin,raw,status:gtin?'Gyldig GTIN':'Ugyldig GTIN eller uventet format'};
+      }
+      return {gtin:null,raw:null,status:'GTIN mangler i produktdata'};
+    }
     function packageInfo(text){
       const m=String(text||'').match(/(?:^|[^\d])(\d+(?:[.,]\d+)?)\s*(kg|g|liter|l|ml)\b/i);
       if(!m)return null;
@@ -341,8 +354,9 @@
         const imageValue=typeof product.image === 'string' ? product.image :
           product.image && typeof product.image === 'object' ? (product.image.url || product.image.src || '') : '';
         const imageUrl=safeImage(imageValue);
-        const gtin=validGtin(product.ean ?? product.gtin ?? product.barcode ?? entry.ean ?? entry.gtin);
-        if(prices.length)items.push({label,size,brand,best:prices[0],prices,imageUrl,gtin});
+        const gtinCheck=gtinDetails(entry);
+        const gtin=gtinCheck.gtin;
+        if(prices.length)items.push({label,size,brand,best:prices[0],prices,imageUrl,gtin,gtinCheck});
       }
       items.forEach(item=>item.matchScore=matchProduct(name,item));
       items.sort((a,b)=>b.matchScore-a.matchScore || a.best.price-b.best.price);
@@ -379,7 +393,7 @@
         for(const item of (matched.length ? matched : (x.gtin ? [] : items.slice(0,8))).slice(0,15)){
           const line=document.createElement('div');line.className='row';
           const text=document.createElement('div');
-          text.textContent=[item.label,item.brand,item.size].filter(Boolean).join(' · ')+' | '+kr(item.best.price)+' per pakke hos '+item.best.store+(item.gtin?' · GTIN '+item.gtin:' · GTIN mangler')+comparableUnitPrice(item)+(item.matchScore<2?' · ⚠️ Usikkert treff':'');
+          text.textContent=[item.label,item.brand,item.size].filter(Boolean).join(' · ')+' | '+kr(item.best.price)+' per pakke hos '+item.best.store+(item.gtin?' · GTIN '+item.gtin:' · '+item.gtinCheck.status+(item.gtinCheck.raw?' ('+item.gtinCheck.raw+')':''))+comparableUnitPrice(item)+(item.matchScore<2?' · ⚠️ Usikkert treff':'');
           if(item.imageUrl){
             const preview=document.createElement('img');preview.src=item.imageUrl;
             preview.alt='Produktbilde: '+item.label;preview.loading='lazy';
@@ -395,11 +409,11 @@
             const info=packageInfo(item.size||item.label);
             if(!item.gtin && !confirm('GTIN mangler. Produktet kan ikke sammenlignes sikkert mellom butikker. Vil du likevel lagre prisforslaget?'))return;
             if(x.unit!=='stk' && x.unit!=='pakker' && x.unit!=='pk' && !info){msg('Pakningsstørrelse mangler. Kan ikke beregne riktig linjesum for '+x.unit+'.');return;}
-            const updates={price:item.best.price,store:item.best.store,gtin:item.gtin||null,package_size:item.size||item.label,price_basis:'package'};
+            const updates={price:item.best.price,store:item.best.store,gtin:item.gtin||x.gtin||null,package_size:item.size||item.label,price_basis:'package'};
             if(!x.image_path && !x.image_url && item.imageUrl)updates.image_url=item.imageUrl;
             check(await db.from('shopping_items').update(updates)
               .eq('id',x.id).eq('family_id',family.id));
-            closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+'.');
+            closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+(item.gtin?' · GTIN '+item.gtin:' · GTIN ikke tilgjengelig')+'.');
           }));
           line.append(text,choose);content.append(line);
         }
