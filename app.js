@@ -151,8 +151,8 @@
     offers = check(o);
     const locationResult = await db.from("storage_locations").select("*").eq("family_id",family.id).order("name");
     locations = check(locationResult);
-    refreshPackageLocations();
     await loadPackages();
+    refreshPackageLocations();
     locations.forEach(loc => {
       if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
     });
@@ -905,16 +905,22 @@
     wrap.append(btn("📅 Endre dato",()=>{document.body.append(dialog);dialog.showModal();}));
     return wrap;
   }
+  function allStorageNames() {
+    return [...new Set([...locations.map(x=>x.name),...pantry.map(x=>x.location),...freezerPackages.map(x=>x.location)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"nb"));
+  }
+  function fillStorageSelect(id,label) {
+    const sel=$(id), old=sel.value, names=allStorageNames();
+    sel.replaceChildren(new Option(label,""));
+    names.forEach(name=>sel.add(new Option(name,name)));
+    sel.value=names.includes(old)?old:"";
+  }
   function renderAllStock() {
     const box = $("allStockResults"); if (!box) return;
     const search = norm($("allStockSearch").value);
     const selectedLocation = $("allStockLocation").value;
     const selectedType = $("allStockType").value;
     const select = $("allStockLocation");
-    const known = [...new Set([...locations.map(l => l.name), ...pantry.map(x => x.location), ...freezerPackages.map(x => x.location)].filter(Boolean))].sort();
-    select.replaceChildren(new Option("Alle lagringssteder", ""));
-    known.forEach(name => select.add(new Option(name, name)));
-    select.value = known.includes(selectedLocation) ? selectedLocation : "";
+    fillStorageSelect("allStockLocation","Alle lagringssteder");
     const entries = [
       ...pantry.map(x => ({type:"pantry", item:x, amount:`${x.quantity} ${x.unit}`, label:"Lagervare"})),
       ...freezerPackages.map(x => ({type:"package", item:x, amount:`${Number(x.weight_kg).toLocaleString("nb-NO")} kg`, label:"Enkeltpakke"}))
@@ -961,7 +967,7 @@
     box.replaceChildren();
     const q=norm($("packageSearch").value);
     const place=$("packageFilter").value;
-    const all=[...new Set([...locations.map(x=>x.name),...freezerPackages.map(x=>x.location)])].filter(Boolean);
+    const all=allStorageNames();
     const filter=$("packageFilter"), old=filter.value;
     filter.replaceChildren(new Option("Alle steder",""));all.sort().forEach(x=>filter.add(new Option(x,x)));filter.value=old;
     const matches=freezerPackages.filter(x=>(!place||x.location===place)&&norm(x.name+" "+x.location).includes(q));
@@ -995,8 +1001,8 @@
   function refreshPackageLocations(){
     const sel=$("packageLocation"),old=sel.value;
     sel.replaceChildren(new Option("Velg plassering",""));
-    [...new Set([...locations.map(x=>x.name), ...pantry.map(x=>x.location), ...freezerPackages.map(x=>x.location)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"nb")).forEach(x=>sel.add(new Option(x,x)));
-    sel.value=old;
+    allStorageNames().forEach(x=>sel.add(new Option(x,x)));
+    sel.value=allStorageNames().includes(old)?old:"";
   }
   // v40.2: Visningsmodus endrer aldri shopping_items eller avkryssinger.
   function renderTripSummary(rows) {
@@ -1179,10 +1185,7 @@
     const selectedLocation = $("freezerFilter")?.value || "";
     const locationSelect = $("freezerFilter");
     if (locationSelect) {
-      locationSelect.replaceChildren(new Option("Alle oppbevaringssteder", ""));
-      [...new Set(pantry.map(x => x.location).filter(Boolean))].sort()
-        .forEach(v => locationSelect.add(new Option(v, v)));
-      locationSelect.value = selectedLocation;
+      fillStorageSelect("freezerFilter","Alle oppbevaringssteder");
     }
     const categoryOf = (name) => {
       const n = norm(name || "");
@@ -1580,7 +1583,7 @@
     });
     const loc=$("quickLocation"),selected=loc.value;
     loc.replaceChildren();
-    [...new Set([...locations.map(x=>x.name),...pantry.map(x=>x.location),"Kjøkkenskap","Kjøleskap"].filter(Boolean))].sort().forEach(x=>loc.add(new Option(x,x)));
+    allStorageNames().forEach(x=>loc.add(new Option(x,x)));
     if([...loc.options].some(x=>x.value===selected))loc.value=selected;
   }
   function fillQuick(x) {

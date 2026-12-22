@@ -1,0 +1,1 @@
+Versjon 40.2.5: Felles oppbevaringssteder i lagersok, Varer hjemme, enkeltpakker og hurtigknapper. Bygget fra innsendte v40.2.4-filer. Ta sikkerhetskopi, erstatt app.js og index.html i GitHub og commit. Ingen SQL-endring. Kode syntakskontrollert, ikke live-testet mot Supabase.
