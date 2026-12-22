@@ -1,0 +1,9 @@
+Familieappen v40.2.8 - kompakt handleliste
+Bygger på v40.2.7.
+Synlig: Kjøpt, Finn pris, Mer; Legg på lager vises når relevant.
+Under Mer: Rediger, Fjern, Ta bilde, Velg bilde.
+Kjøpte varer tones ned. Bare én Mer-meny åpen av gangen.
+Alle eksisterende datakall og prisberegning er beholdt.
+
+Ta backup, erstatt app.js og index.html i GitHub, commit, last siden på nytt. Ingen SQL-endring.
+Koden er syntakskontrollert, ikke testet mot aktiv Supabase.

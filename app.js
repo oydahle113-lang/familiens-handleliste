@@ -1086,29 +1086,38 @@
         }),
       );
       label.append(cb, document.createTextNode(" Kjøpt"));
-      actions.append(
-        label,
-        btn("✏️ Rediger", () => run(() => editItem(x))),
-      );
+      row.classList.add("shopping-compact-row");
+      if (x.purchased) row.classList.add("shopping-is-purchased");
+      label.classList.add("shopping-bought-toggle");
+      actions.classList.add("shopping-quick-actions");
+      actions.append(label);
       if (x.purchased && !x.transferred)
         actions.append(btn("📦 Legg på lager", () => run(() => transfer(x))));
-      actions.append(
-        btn("Fjern", () =>
-          run(async () => {
-            check(
-              await db
-                .from("shopping_items")
-                .delete()
-                .eq("id", x.id)
-                .eq("family_id", family.id),
-            );
-            await refresh();
-          }),
-        ),
+      const removeButton = btn("🗑️ Fjern", () =>
+        run(async () => {
+          check(await db.from("shopping_items").delete().eq("id", x.id).eq("family_id", family.id));
+          await refresh();
+        })
       );
-        const priceArea=document.createElement('div');priceArea.className='notice';priceArea.hidden=true;
-        actions.append(btn('🔎 Finn pris og butikk',()=>run(()=>suggestShoppingPrice(x,priceArea))));
-        actions.append(shoppingPhotoControls(x));
+      const priceArea=document.createElement('div');priceArea.className='notice';priceArea.hidden=true;
+      actions.append(btn('🔎 Finn pris',()=>run(()=>suggestShoppingPrice(x,priceArea))));
+      const more = document.createElement("details");
+      more.className = "shopping-more";
+      const moreSummary = document.createElement("summary");
+      moreSummary.textContent = "⋯ Mer";
+      moreSummary.setAttribute("aria-label", "Flere valg for " + x.name);
+      more.append(moreSummary);
+      const extras = document.createElement("div");
+      extras.className = "actions shopping-extra-actions";
+      extras.append(btn("✏️ Rediger", () => run(() => editItem(x))), removeButton);
+      extras.append(shoppingPhotoControls(x));
+      more.append(extras);
+      more.addEventListener("toggle", () => {
+        if (more.open) list.querySelectorAll(".shopping-more").forEach(other => {
+          if (other !== more) other.open = false;
+        });
+      });
+      actions.append(more);
       if (x.image_path || x.image_url) { imageFor(x).then(url=>{if(url){row.prepend(imageNode(url,x.name));row.style.display="flow-root";}}); }
         row.append(title, sub, actions, priceArea);
         if(tripMode==='group'){
