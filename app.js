@@ -1425,6 +1425,8 @@
             image_url: chosen?.image_url || null,
             image_path: photoPath,
             product_ean: chosen?.ean || null,
+            gtin: chosen?.gtin || null,
+            ...(chosen?.gtin ? {package_size:chosen.package_size,price_basis:'package'} : {}),
           }),
         ); } catch(e) {if(photoPath)await db.storage.from("family-images").remove([photoPath]);throw e;}
         shoppingPhotoFile=null;
@@ -1816,7 +1818,10 @@
           const pick = btn("Bruk pris " + kr(prices[0].value), () => {
             $("name").value = name;
             $("price").value = prices[0].value;
-            selectedProduct = {name, image_url: safeImage(product.image), ean: product.ean || null};
+            // Behold GTIN fra nøyaktig produktet som ble valgt i første prissøk.
+            const selectedGtin = gtinDetails(item).gtin;
+            selectedProduct = {name, image_url: safeImage(imageValue), ean: selectedGtin,
+              gtin: selectedGtin, package_size: size || name};
             const allowed = Array.from($("store").options).find(
               (o) => norm(o.value) === norm(prices[0].store),
             );

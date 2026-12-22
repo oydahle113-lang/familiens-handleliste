@@ -1,0 +1,9 @@
+Familieappen v40.2.9 - GTIN ved første registrering
+
+Når du velger Bruk pris fra Kassalapp, hentes GTIN fra akkurat det valgte produktet, valideres med kontrollsiffer og lagres i shopping_items.gtin ved opprettelse. Pakningsstørrelse og prisgrunnlag følger med når GTIN finnes. Uten gyldig GTIN blir det ikke gjettet et nummer.
+
+Basert på v40.2.8. Ingen Edge Function- eller SQL-endring forutsatt at shopping_items.gtin, package_size og price_basis allerede finnes (som i tidligere versjoner).
+
+Ta backup av app.js/index.html, erstatt begge i GitHub, commit, oppdater Safari.
+Test: Søk etter hvetemel, velg Bruk pris, legg til, kontroller GTIN uten nytt søk og etter oppfriskning.
+Syntakskontrollert, ikke testet mot aktiv Supabase.
