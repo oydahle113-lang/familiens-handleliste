@@ -153,8 +153,8 @@
     locations = check(locationResult);
     await loadPackages();
     refreshPackageLocations();
-    locations.forEach(loc => {
-      if (![...locSelect.options].some(o => o.value === loc.name)) locSelect.add(new Option(loc.name,loc.name));
+    allStorageNames().forEach(name => {
+      if (![...locSelect.options].some(o => o.value === name)) locSelect.add(new Option(name,name));
     });
     render();
     if(typeof loadSavedLists === "function") await loadSavedLists();
@@ -906,7 +906,7 @@
     return wrap;
   }
   function allStorageNames() {
-    return [...new Set([...locations.map(x=>x.name),...pantry.map(x=>x.location),...freezerPackages.map(x=>x.location)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"nb"));
+    return [...new Set([...locations.map(x=>x.name),...pantry.map(x=>x.location),...freezerPackages.map(x=>x.location),"Fryser 1","Fryser 2","Fryser 3"].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"nb"));
   }
   function fillStorageSelect(id,label) {
     const sel=$(id), old=sel.value, names=allStorageNames();
