@@ -1,0 +1,10 @@
+Familieappen v40.2.7 - kompakt matlager
+
+Bygger på fungerende v40.2.6.
+- Synlige hurtigknapper: minus, pluss, Kjøp igjen.
+- Flytt, faktisk antall, slett, dato og bilder samlet under Mer.
+- Bare én Mer-meny åpen om gangen.
+- Beholder frysere, EAN, handleliste og øvrig logikk.
+
+Installasjon: Ta backup av app.js og index.html. Erstatt begge på GitHub Pages, commit, og last siden på nytt.
+Ingen SQL-endring. Koden er syntakskontrollert, men ikke testet mot aktiv Supabase.

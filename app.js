@@ -1245,14 +1245,31 @@
           ),
         ),
       );
-      actions.append(
-        btn("🛒 Kjøp igjen", () => run(() => buyAgain(x))),
-        btn("📦 Flytt hele varen", () => run(() => moveStock(x))),
+      actions.classList.add("stock-quick-actions");
+      actions.append(btn("🛒 Kjøp igjen", () => run(() => buyAgain(x))));
+      const more = document.createElement("details");
+      more.className = "stock-more";
+      const moreLabel = document.createElement("summary");
+      moreLabel.textContent = "⋯ Mer";
+      moreLabel.setAttribute("aria-label", "Flere valg for " + x.name);
+      more.append(moreLabel);
+      const extra = document.createElement("div");
+      extra.className = "actions stock-extra-actions";
+      extra.append(
+        btn("📦 Flytt", () => run(() => moveStock(x))),
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
-        btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
+        btn("🗑️ Slett vare", () => run(() => deleteStock(x)))
       );
-      actions.append(expiryControls(x));
-      actions.append(photoControls("pantry_items",x));
+      extra.append(expiryControls(x));
+      extra.append(photoControls("pantry_items",x));
+      more.append(extra);
+      more.addEventListener("toggle", () => {
+        if (more.open) sl.querySelectorAll(".stock-more").forEach(other => {
+          if (other !== more) other.open = false;
+        });
+      });
+      actions.append(more);
+      row.classList.add("stock-compact-row");
       row.append(t, sub, actions);
       sl.append(row);
       showPhoto(row,x).catch(console.warn);
