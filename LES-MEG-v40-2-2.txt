@@ -1,0 +1,21 @@
+Familieappen v40.2.2: GTIN og pakkepris
+
+1. Ta sikkerhetskopi av databasen og eksisterende app.js/index.html.
+2. Kjør 40-2-2-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub Pages, Commit changes, oppdater Safari.
+4. Test én vare: Finn pris og butikk. Velg et produkt med GTIN og pakningsstørrelse. Kontroller pakkepris, linjesum og GTIN.
+
+NYTT:
+- GTIN valideres med kontrollsiffer og lagres som tekst når Kassalapp returnerer det.
+- Valgt pakkepris og pakningsstørrelse lagres separat fra mengden i handlelisten.
+- Linjesum for vekt/volum beregnes ut fra pakningsstørrelsen. Eksempel: 0,4 kg med pakkepris 72,90 kr for 400 g gir 72,90 kr.
+- Manglende pakningsstørrelse gir ukjent linjesum fremfor feil beregning.
+- Når GTIN er knyttet til varen, vises bare treff med samme GTIN i prissøket.
+- Eksisterende bilder, lagervarer, handlemåter og middagsmaler beholdes.
+
+BEGRENSNINGER:
+- Eldre varer får ikke GTIN automatisk. Deres gamle prisgrunnlag forblir uendret til ny produktkobling.
+- GTIN mangler på noen Kassalapp-treff. Disse kan fortsatt velges etter tydelig bekreftelse, men gir ikke sikker sammenligning.
+- Automatisk prissammenligning mellom flere butikker på samme GTIN er ikke komplett implementert; den krever butikkpriser per GTIN, ikke bare én lagret butikkpris.
+- Enhetsomregning er kun for enkel kg/g/l/ml; sammensatte multipakker krever manuell kontroll.
+- Kode og ZIP er syntakskontrollert, ikke testet mot aktiv Supabase.
