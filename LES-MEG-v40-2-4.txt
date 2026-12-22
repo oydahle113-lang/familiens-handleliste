@@ -1,0 +1,13 @@
+Familieapp v40.2.4 - Kjøp igjen og oppbevaringssteder
+
+Bygger på v40.2.3. Ingen ny SQL kreves.
+1. Ta sikkerhetskopi av app.js og index.html i GitHub.
+2. Erstatt begge med filene i denne ZIP-filen og commit.
+3. Lukk appen i Safari og åpne på nytt.
+4. Test Kjøp igjen fra Varer hjemme: velg antall og om lageret skal reduseres.
+5. Test at navngitte frysere vises under Enkeltpakker i fryser > Oppbevaringssted.
+
+Kjøp igjen: eksisterende upåkjøpt vare kan slås sammen, ellers opprettes ny linje.
+Ved Brukt opp/Kastet reduseres lager med 1 etter vellykket handlelisteoppdatering; raden beholdes med 0.
+Bilde og EAN kopieres hvis de finnes på lagervaren. Det opprettes ikke egen kassasjonslogg.
+Merk: kode syntakskontrollert, ikke testet mot aktiv Supabase.

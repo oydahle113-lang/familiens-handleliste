@@ -736,6 +736,42 @@
     await refresh();
     msg("✅ Varen er oppdatert.");
   }
+  // v40.2.4: Legg lagervare på handlelisten, uten å endre lager før kjøpet er lagret.
+  async function buyAgain(x) {
+    const raw = prompt("Hvor mange " + (x.unit || "stk") + " vil du kjøpe av «" + x.name + "»?", "1");
+    if (raw === null) return;
+    const amount = Number(raw.replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 9999) { msg("Ugyldig antall."); return; }
+    const existing = shopping.find(y => !y.purchased && norm(y.name) === norm(x.name) && y.unit === x.unit);
+    let merge = false;
+    if (existing) {
+      merge = confirm("Varen står allerede på handlelisten.\nOK = øk antallet på eksisterende vare.\nAvbryt = legg inn egen linje.");
+    }
+    const mode = prompt("Hva skal skje med lageret?\n1 = Bare handleliste\n2 = Brukt opp: reduser lager med 1\n3 = Kastet: reduser lager med 1", "1");
+    if (mode === null) return;
+    if (!["1","2","3"].includes(mode.trim())) { msg("Velg 1, 2 eller 3."); return; }
+    if (merge) {
+      check(await db.from("shopping_items").update({quantity:Number(existing.quantity)+amount}).eq("id",existing.id).eq("family_id",family.id));
+    } else {
+      const row={family_id:family.id,name:x.name,quantity:amount,unit:x.unit||"stk",store:"",price:null,added_by:user.id,image_url:x.image_url||null,image_path:x.image_path||null};
+      // Pantry kan ha EAN i eldre eller nyere skjema; shopping_items bruker product_ean.
+      const ean=String(x.gtin||x.product_ean||x.ean||"").trim();
+      if (ean) row.product_ean=ean;
+      check(await db.from("shopping_items").insert(row));
+    }
+    if (mode.trim() !== "1") {
+      const remaining=Math.max(0,Number(x.quantity)-1);
+      try {
+        check(await db.from("pantry_items").update({quantity:remaining,updated_at:new Date().toISOString()}).eq("id",x.id).eq("family_id",family.id));
+      } catch(e) {
+        await refresh();
+        msg("Varen er lagt til handlelisten, men lageret ble ikke oppdatert: " + e.message);
+        return;
+      }
+    }
+    await refresh();
+    msg("✅ «"+x.name+"» er lagt til handlelisten." + (mode.trim()==="3" ? " Lageret er redusert (kastet)." : ""));
+  }
   async function correctStock(x) {
     const answer = prompt(
       "Faktisk beholdning av " + x.name + " (" + x.unit + ")",
@@ -959,7 +995,7 @@
   function refreshPackageLocations(){
     const sel=$("packageLocation"),old=sel.value;
     sel.replaceChildren(new Option("Velg plassering",""));
-    [...new Set([...locations.map(x=>x.name)])].filter(Boolean).sort().forEach(x=>sel.add(new Option(x,x)));
+    [...new Set([...locations.map(x=>x.name), ...pantry.map(x=>x.location), ...freezerPackages.map(x=>x.location)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"nb")).forEach(x=>sel.add(new Option(x,x)));
     sel.value=old;
   }
   // v40.2: Visningsmodus endrer aldri shopping_items eller avkryssinger.
@@ -1207,6 +1243,7 @@
         ),
       );
       actions.append(
+        btn("🛒 Kjøp igjen", () => run(() => buyAgain(x))),
         btn("📦 Flytt hele varen", () => run(() => moveStock(x))),
         btn("📋 Faktisk antall", () => run(() => correctStock(x))),
         btn("🗑️ Slett vare", () => run(() => deleteStock(x))),
