@@ -1,0 +1,9 @@
+Familieappen 40.2.13 - automatisk prissjekk etter overføring av lagret handleliste
+- Når varer fra lagret liste legges til aktiv handleliste, søkes hele den aktive handlelisten automatisk hos Kassalapp.
+- «Søk prisforslag for handlelisten» oppdaterer alle prisforslag med ett trykk.
+- Bare gyldig, identisk GTIN og tilstrekkelig navnetreff gir sikker prissammenligning. Andre varer merkes som usikre.
+- Samlet kjent delsum for billigste butikkfordeling og sammenligning med valgt enkeltbutikk.
+- Pakningspris ganger antall brukes bare for stk/pakker/pk; andre enheter krever manuell kontroll.
+- Prisene skrives IKKE automatisk til shopping_items. Finn pris brukes fortsatt for å godkjenne enkeltprodukter.
+- Ingen SQL-endringer fra 40.2.12.
+Ta backup, erstatt app.js og index.html i GitHub, commit, åpne Safari på nytt. Syntakskontrollert, ikke testet mot aktiv Supabase.

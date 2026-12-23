@@ -363,6 +363,80 @@
       priceCache.set(key,{time:Date.now(),items});
       return items;
     }
+      // v40.2.13: prices are suggestions, not saved shopping prices.
+      let lastPriceReport=null;
+      function compatiblePrice(item,offer){
+        const code=validGtin(item.gtin);
+        if(!code||validGtin(offer.gtin)!==code)return false;
+        if(item.package_size&&offer.size){
+          const a=packageInfo(item.package_size),b=packageInfo(offer.size);
+          if(a&&b&&(a.unit!==b.unit||Math.abs(a.quantity-b.quantity)>0.000001))return false;
+        }
+        return true;
+      }
+      function safeLineCost(x,price){
+        if(!Number.isFinite(price)||price<0)return null;
+        const q=Number(x.quantity);
+        if(!Number.isFinite(q)||q<=0)return null;
+        if(['stk','pakker','pk'].includes(x.unit))return q*price;
+        // Do not invent conversion from weight/volume to package count.
+        return null;
+      }
+      async function priceEntireShoppingList(){
+        const box=$('allPriceResults');box.hidden=false;box.replaceChildren();
+        const rows=shopping.filter(x=>!x.purchased&&!x.transferred);
+        if(!rows.length){box.textContent='Ingen varer som gjenstår.';return;}
+        const title=document.createElement('h4');title.textContent='💰 Prisforslag for hele handlelisten';box.append(title);
+        const stamp=document.createElement('p');stamp.className='muted';box.append(stamp);
+        const report=[];
+        const unique=[...new Set(rows.map(x=>norm(x.name)))];
+        const looked=new Map();
+        for(let i=0;i<unique.length;i++){
+          stamp.textContent='Søker '+(i+1)+' av '+unique.length+' produkter ...';
+          try{looked.set(unique[i],{offers:await fetchPriceSuggestions(rows.find(x=>norm(x.name)===unique[i]).name)});}
+          catch(e){looked.set(unique[i],{error:e.message||String(e)});}
+        }
+        const date=new Date();
+        stamp.textContent='Hentet '+date.toLocaleString('nb-NO')+' · Priser er forslag, ikke bekreftede dagspriser.';
+        for(const x of rows){
+          const found=looked.get(norm(x.name));
+          const exact=(found?.offers||[]).filter(o=>compatiblePrice(x,o)&&o.matchScore>=2);
+          const options=exact.flatMap(o=>o.prices.map(v=>({...v,product:o})))
+            .filter(v=>v.store&&v.store!=='Butikk ikke oppgitt'&&Number.isFinite(v.price)&&v.price>=0);
+          const stores=new Map();
+          for(const v of options){const prior=stores.get(v.store);if(!prior||v.price<prior.price)stores.set(v.store,v);}
+          const best=[...stores.values()].sort((a,b)=>a.price-b.price)[0]||null;
+          const cost=best?safeLineCost(x,best.price):null;
+          report.push({item:x,stores,best,cost,error:found?.error||null});
+          const line=document.createElement('details');line.className='row price-summary-row';
+          const heading=document.createElement('summary');
+          heading.textContent=x.name+' · '+x.quantity+' '+x.unit+' · '+(cost!==null?kr(cost)+' hos '+best.store:best?'⚠️ Pakningsberegning må kontrolleres':'⚠️ Ingen bekreftet GTIN-pris');
+          const detail=document.createElement('p');detail.className='muted';
+          detail.textContent=found?.error?'Søk feilet: '+found.error:best?'Samme GTIN: '+x.gtin+' · '+[...stores.values()].sort((a,b)=>a.price-b.price).map(v=>v.store+' '+kr(v.price)+' per pakke').join(' · '):'Ingen sikkert GTIN-treff. Bruk Finn pris på varen for manuell kontroll.';
+          line.append(heading,detail);box.append(line);
+        }
+        lastPriceReport={date,report};
+        const known=report.filter(r=>r.cost!==null);
+        const total=known.reduce((sum,r)=>sum+r.cost,0);
+        const summary=document.createElement('div');summary.className='notice';
+        summary.textContent='Billigste kombinasjon: kjent delsum '+kr(total)+' for '+known.length+' av '+report.length+' varelinjer. Resten mangler sikker pris eller sammenlignbar pakning.';
+        box.append(summary);
+        const select=document.createElement('select');select.setAttribute('aria-label','Sammenlign med én butikk');
+        select.add(new Option('Velg én butikk for sammenligning',''));
+        const allStores=[...new Set(report.flatMap(r=>[...r.stores.keys()]))].sort();
+        allStores.forEach(store=>select.add(new Option(store,store)));
+        const comparison=document.createElement('p');comparison.className='muted';
+        select.addEventListener('change',()=>{
+          const store=select.value;
+          if(!store){comparison.textContent='';return;}
+          const priced=report.map(r=>({r,v:r.stores.get(store)})).filter(z=>z.v&&safeLineCost(z.r.item,z.v.price)!==null);
+          const sum=priced.reduce((a,z)=>a+safeLineCost(z.r.item,z.v.price),0);
+          comparison.textContent='I '+store+': kjent delsum '+kr(sum)+' for '+priced.length+' av '+report.length+' varelinjer. '+
+            (priced.length===report.length&&known.length===report.length?'Merkostnad mot billigste kombinasjon: '+kr(sum-total)+'.':'Ingen sikker totalpris eller besparelse kan beregnes før alle varer har sammenlignbare priser.');
+        });
+        box.append(select,comparison);
+        const note=document.createElement('p');note.className='muted';note.textContent='Ingen priser, butikker eller GTIN endres automatisk. Bruk Finn pris for å godkjenne et produkt.';box.append(note);
+      }
     let activePricePanel = null;
     function closePricePanel() {
       if(activePricePanel){activePricePanel.hidden=true;activePricePanel.replaceChildren();activePricePanel=null;}
@@ -444,7 +518,7 @@
       status.textContent='Søk ferdig. Dette er forslag, ikke automatisk bekreftede varepriser. Bruk «Finn pris og butikk» på en vare for å velge korrekt produkt.';
       if(names.length<new Set(rows.map(x=>x.name)).size)status.textContent+=' Kun de første 20 varenavnene er søkt.';
     }
-    $('allPriceSearch')?.addEventListener('click',()=>run(searchAllShoppingPrices));
+    $('allPriceSearch')?.addEventListener('click',()=>run(priceEntireShoppingList));
   function person(id) {
     return (
       members.find((x) => x.user_id === id)?.display_name || "Familiemedlem"
@@ -2143,6 +2217,7 @@
       }
       await refresh();
       savedStatus('✅ '+added+' varelinjer lagt til, '+skipped+' hoppet over eller allerede gjennomgått.');
+        if(added>0)await priceEntireShoppingList();
     }
   $('savedNew').addEventListener('click',()=>run(()=>openSavedList(null)));
   $('savedReload').addEventListener('click',()=>run(loadSavedLists));
