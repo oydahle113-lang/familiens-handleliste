@@ -1930,7 +1930,8 @@
       <div class="grid"><div><label for="savedItemQty">Mengde</label><input id="savedItemQty" type="number" min="0.001" max="999999" step="any" value="1"></div>
       <div><label for="savedItemUnit">Enhet</label><select id="savedItemUnit"><option>stk</option><option>pakker</option><option>kg</option><option>g</option><option>liter</option><option>dl</option><option>poser</option></select></div></div>
       <button type="button" id="savedAddItem">➕ Legg til produkt</button>
-      <button type="button" id="savedTransfer" class="primary wide">🛒 Legg hele listen til handlelisten</button>
+        <button type="button" id="savedRepairImages" class="wide">🖼️ Hent manglende bilder</button>
+        <button type="button" id="savedTransfer" class="primary wide">🛒 Legg hele listen til handlelisten</button>
       <p class="muted">Ved overføring får du velge hva som skal skje med varer som allerede finnes.</p>
     </div></div>`;
   const shopSection=$('shop');
@@ -1970,7 +1971,17 @@
         for(const listId of chosen){
           const rows=check(await db.from('saved_list_items').select('*').eq('list_id',listId));
           const found=rows.find(x=>sameProduct(x,item));
-          if(found){existing++;continue;}
+          if(found){
+            const patch={};
+            if(!found.image_path&&!found.image_url){
+              if(item.image_path)patch.image_path=item.image_path;
+              else if(item.image_url)patch.image_url=item.image_url;
+            }
+            if(!found.gtin&&validGtin(item.gtin))patch.gtin=validGtin(item.gtin);
+            if(!found.package_size&&item.package_size)patch.package_size=item.package_size;
+            if(Object.keys(patch).length)check(await db.from('saved_list_items').update(patch).eq('id',found.id).eq('list_id',listId));
+            existing++;continue;
+          }
           check(await db.from('saved_list_items').insert({list_id:listId,name:item.name,quantity:item.quantity,unit:item.unit,
             sort_order:rows.length,image_path:item.image_path||null,image_url:item.image_url||null,
             gtin:validGtin(item.gtin)||null,package_size:item.package_size||null}));added++;
@@ -2006,6 +2017,31 @@
     savedListItems=x?check(await db.from('saved_list_items').select('*').eq('list_id',x.id).order('sort_order')):[];
     $('savedTransfer').hidden=!x;
     renderSavedItems();savedUI.open=true;
+  }
+  async function repairSavedImages(){
+    if(!activeSavedList)throw Error('Åpne en lagret liste først.');
+    await refresh();
+    const rows=check(await db.from('saved_list_items').select('*').eq('list_id',activeSavedList.id));
+    let updated=0,missing=0;
+    for(const x of rows){
+      if((x.image_path||x.image_url)&&x.gtin)continue;
+      const candidates=shopping.filter(y=>y.unit===x.unit&&
+        ((validGtin(x.gtin)&&validGtin(y.gtin)&&validGtin(x.gtin)===validGtin(y.gtin))||
+        (norm(x.name)===norm(y.name)&&(!x.package_size||!y.package_size||norm(x.package_size)===norm(y.package_size)))));
+      const withPhoto=candidates.filter(y=>y.image_path||y.image_url);
+      if(!withPhoto.length){missing++;continue;}
+      const source=withPhoto.find(y=>validGtin(x.gtin)&&validGtin(y.gtin)===validGtin(x.gtin))||withPhoto[0];
+      if(!confirm('Hente bilde til «'+x.name+'» fra aktiv handleliste («'+source.name+'»)? Kontroller at produkt og pakning stemmer.'))continue;
+      const patch={};
+      if(!x.image_path&&!x.image_url){if(source.image_path)patch.image_path=source.image_path;else patch.image_url=source.image_url;}
+      if(!x.gtin&&validGtin(source.gtin))patch.gtin=validGtin(source.gtin);
+      if(!x.package_size&&source.package_size)patch.package_size=source.package_size;
+      if(Object.keys(patch).length){
+        check(await db.from('saved_list_items').update(patch).eq('id',x.id).eq('list_id',activeSavedList.id));updated++;
+      }
+    }
+    await openSavedList(activeSavedList);
+    msg('✅ '+updated+' lagrede varer oppdatert. '+missing+' uten passende bilde i aktiv handleliste.');
   }
   function renderSavedItems(){
     const box=$('savedItemRows');box.replaceChildren();
@@ -2113,6 +2149,7 @@
   $('savedSave').addEventListener('click',()=>run(saveSavedList));
   $('savedClose').addEventListener('click',()=>{$('savedEditor').hidden=true;activeSavedList=null;});
   $('savedAddItem').addEventListener('click',()=>run(addSavedListItem));
+  $('savedRepairImages').addEventListener('click',()=>run(repairSavedImages));
   $('savedTransfer').addEventListener('click',()=>run(transferSavedList));
   // Last inn når familiens aktive data er oppdatert.
 

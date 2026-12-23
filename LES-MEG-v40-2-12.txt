@@ -1,0 +1,8 @@
+Familieappen 40.2.12 - rettelse for bilder i lagrede lister
+- Ved «Mer → Lagre i liste» fylles manglende bilde/GTIN/pakning på eksisterende malvare i stedet for å hoppe over den.
+- «Åpne / rediger → Hent manglende bilder» finner bilde fra aktiv handleliste og ber om bekreftelse per vare.
+- Ingen eksisterende bilde-referanser overskrives; ingen Storage-objekter slettes.
+- Krever at kilden faktisk har image_path eller image_url. Ulike navn/pakninger må kontrolleres manuelt.
+- Bygger på v40.2.11. Ingen ny SQL dersom 40.2.10 og 40.2.11 SQL er installert.
+INSTALLASJON: Ta backup av app.js og index.html, erstatt begge i GitHub, commit, åpne Safari på nytt.
+Test med én lagret liste. Syntakskontrollert, ikke testet mot aktiv Supabase.
