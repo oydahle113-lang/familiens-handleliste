@@ -427,16 +427,16 @@
       const status=document.createElement('p');results.append(status);
       for(let i=0;i<names.length;i++){
         status.textContent='Søker '+(i+1)+' av '+names.length+' varer ...';
-        const row=document.createElement('div');row.className='row';
-        const title=document.createElement('strong');title.textContent=names[i];row.append(title);
+        const row=document.createElement('details');row.className='row price-summary-row';
+        const title=document.createElement('summary');title.textContent=names[i];row.append(title);
         try{
           const found=await fetchPriceSuggestions(names[i]);
           const relevant=found.filter(v=>v.matchScore>=2 && v.gtin && (!rows.find(x=>x.name===names[i])?.gtin || v.gtin===rows.find(x=>x.name===names[i]).gtin));
           if(relevant.length){
             const item=relevant[0];
             const detail=document.createElement('div');detail.className='muted';
-            detail.textContent='Mulig GTIN-treff (ikke bekreftet): '+kr(item.best.price)+' · '+item.best.store+' · '+item.label+(item.size?' · '+item.size:'')+comparableUnitPrice(item);
-            row.append(detail);
+            detail.textContent=(rows.find(x=>x.name===names[i])?.gtin===item.gtin?'✅ Samme GTIN, kontroller pakning: ':'⚠️ Mulig treff, ikke bekreftet: ')+kr(item.best.price)+' · '+item.best.store+' · '+item.label+(item.size?' · '+item.size:'')+comparableUnitPrice(item);
+            row.append(detail);title.textContent += ' · '+kr(item.best.price)+' · '+item.best.store;
           }else row.append(document.createTextNode(' · Ingen tilstrekkelig relevante treff / pris ikke tilgjengelig'));
         }catch(e){row.append(document.createTextNode(' · Søk feilet: '+e.message));}
         results.append(row);
@@ -585,7 +585,7 @@
     const existing = pantry.find(
       (p) => norm(p.name) === norm(x.name) && p.unit === x.unit,
     );
-    const choices = [...new Set([...locations.map(l => l.name), ...pantry.map(p => p.location)].filter(Boolean))].sort();
+    const choices = allStorageNames();
     const defaultLocation = existing?.location || choices[0] || "Kjøkkenskap";
     const dialog = $("transferDialog");
     $("transferExpiry").value="";
@@ -1954,6 +1954,7 @@
         await loadSavedLists();
       })));
       row.append(label,actions);box.append(row);
+      if(x.image_path||x.image_url)imageFor(x).then(url=>{if(url){row.prepend(imageNode(url,x.name));row.style.display='flow-root';}}).catch(console.warn);
     });
   }
   async function openSavedList(x){
@@ -2004,7 +2005,10 @@
     if(!activeSavedList)await saveSavedList();
     const name=$('savedItemName').value.trim(),quantity=Number($('savedItemQty').value),unit=$('savedItemUnit').value;
     if(!name||name.length>150||!Number.isFinite(quantity)||quantity<=0||quantity>999999)throw Error('Oppgi gyldig produkt og mengde.');
-    check(await db.from('saved_list_items').insert({list_id:activeSavedList.id,name,quantity,unit,sort_order:savedListItems.length}));
+    const matched=shopping.find(x=>norm(x.name)===norm(name)&&x.unit===unit&&!x.purchased) || shopping.find(x=>norm(x.name)===norm(name)&&x.unit===unit);
+    check(await db.from('saved_list_items').insert({list_id:activeSavedList.id,name,quantity,unit,sort_order:savedListItems.length,
+      image_path:matched?.image_path||null,image_url:matched?.image_url||null,gtin:validGtin(matched?.gtin)||null,
+      package_size:matched?.package_size||null}));
     $('savedItemName').value='';$('savedItemQty').value='1';
     await openSavedList(activeSavedList);await loadSavedLists();
   }
@@ -2023,10 +2027,13 @@
       if(match&&choice==='1'){skipped++;continue;}
       if(match&&choice==='2'){
         const amount=Number(match.quantity)+Number(x.quantity);
-        check(await db.from('shopping_items').update({quantity:amount}).eq('id',match.id).eq('family_id',family.id));
+        const patch={quantity:amount};
+        if(!match.image_path&&!match.image_url){patch.image_path=x.image_path||null;patch.image_url=x.image_url||null;}
+        if(!match.gtin&&validGtin(x.gtin)){patch.gtin=validGtin(x.gtin);patch.package_size=x.package_size||null;}
+        check(await db.from('shopping_items').update(patch).eq('id',match.id).eq('family_id',family.id));
         match.quantity=amount;updated++;continue;
       }
-      const inserted=check(await db.from('shopping_items').insert({family_id:family.id,name:x.name,quantity:x.quantity,unit:x.unit,store:'',price:null,added_by:user.id,image_path:x.image_path||null}).select('*').single());
+      const inserted=check(await db.from('shopping_items').insert({family_id:family.id,name:x.name,quantity:x.quantity,unit:x.unit,store:'',price:null,added_by:user.id,image_path:x.image_path||null,image_url:x.image_url||null,gtin:validGtin(x.gtin)||null,package_size:x.package_size||null}).select('*').single());
       current.push(inserted);added++;
     }
     await refresh();

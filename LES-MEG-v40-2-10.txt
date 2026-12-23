@@ -1,0 +1,7 @@
+Familieappen 40.2.10
+1. Overføring fra handleliste til matlager: alle registrerte lagringssteder, inkludert standardfryserne, i enkelt- og fordelingsdialogen.
+2. Kompakt prisforslagsliste med detaljer ved trykk; treff markeres tydelig, ingen automatisk godkjenning. Samme GTIN betyr ikke nødvendigvis samme pakning.
+3. Lagrede lister: ved innlegging av en vare med samme navn og enhet som en vare i aktiv handleliste, kopieres bilde-referanse, GTIN og pakningsstørrelse. Bildet vises i malen og følger med ved overføring. Ved sammenslåing beholdes eksisterende bilde, eller manglende bilde fylles fra malen.
+MERK: For nye malvarer uten tilsvarende vare i handlelisten blir ikke bilde/GTIN funnet automatisk. Eksisterende malvarer oppdateres ikke automatisk. Bildeobjekter i Supabase Storage må ikke slettes mens de brukes i maler.
+INSTALLASJON: Ta sikkerhetskopi. Kjør SQL i Supabase SQL Editor, deretter erstatt app.js og index.html i GitHub og commit. Oppdater Safari. Ingen sletting av data.
+Koden er syntakskontrollert, ikke live-testet mot Supabase.
