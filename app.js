@@ -365,11 +365,7 @@
     }
       // v40.2.13: prices are suggestions, not saved shopping prices.
       let lastPriceReport=null;
-      function priceStatusFor(x){
-          const r=lastPriceReport?.report.find(r=>String(r.item.id)===String(x.id));
-          return r && norm(r.item.name)===norm(x.name) && Number(r.item.quantity)===Number(x.quantity) &&
-            (r.item.gtin||'')===(x.gtin||'') && (r.item.package_size||'')===(x.package_size||'') ? r:null;
-        }
+      function priceStatusFor(x){const r=lastPriceReport?.report.find(r=>r.item.id===x.id);return r && r.item.quantity===x.quantity && r.item.gtin===x.gtin && r.item.package_size===x.package_size ? r:null;}
 
       function compatiblePrice(item,offer){
         const code=validGtin(item.gtin);
@@ -1148,15 +1144,10 @@
       if(suggested && !x.purchased){
         const badge=document.createElement('div');badge.className='muted';
         badge.style.cssText='margin-top:5px;padding:5px 7px;border-radius:7px;background:#eef5f0';
-        const time=lastPriceReport.date.toLocaleString('nb-NO');
-          if(suggested.best && suggested.cost!==null){
-            badge.textContent='🟢 Prisforslag: '+kr(suggested.best.price)+' · '+suggested.best.store+' · Hentet '+time+' · Butikkvalg: '+(x.store||'Ikke bekreftet');
-          }else if(suggested.best){
-            badge.textContent='🟠 Mulig prisforslag: '+kr(suggested.best.price)+' · '+suggested.best.store+' · Hentet '+time+' · Kontroller mengde/pakning · Butikkvalg: '+(x.store||'Ikke bekreftet');
-          }else{
-            badge.textContent='⚠️ Usikkert/ingen GTIN-bekreftet prisforslag · Hentet '+time+(suggested.error?' · Søkefeil: '+suggested.error:'')+' · Butikkvalg: '+(x.store||'Ikke bekreftet');
-          }
-          sub.append(document.createElement('br'),badge);
+        badge.textContent=suggested.cost!==null
+          ? '🟢 Prisforslag: '+kr(suggested.best.price)+' per pakke hos '+suggested.best.store+' · lavest av '+suggested.stores.size+' sammenlignbare butikker · hentet '+lastPriceReport.date.toLocaleString('nb-NO')
+          : '🔴 Ingen sikker sammenlignbar pris. Velg Finn pris for manuell kontroll.';
+        sub.append(document.createElement('br'),badge);
       }
       if(x.gtin){const idNote=document.createElement('small');idNote.textContent='GTIN: '+x.gtin+' · Pakning: '+(x.package_size||'ukjent');sub.append(document.createElement('br'),idNote);}
       const actions = document.createElement("div");
@@ -2006,8 +1997,8 @@
   setInterval(() => {
     if (family && !busy && !activePricePanel) refresh().catch(err);
   }, 15000);
-  // 40.2.14.2: Avoid registering the old offline cache while diagnosing stale UI.
-  // Existing registrations are left untouched; no application data is removed.
+  if ("serviceWorker" in navigator && location.protocol === "https:")
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
 
   // v40.0 - Familiedelte middagsmaler og lagrede handlelister.
   let savedLists=[], activeSavedList=null, savedListItems=[];
