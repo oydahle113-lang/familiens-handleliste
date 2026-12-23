@@ -2006,6 +2006,7 @@
       <button type="button" id="savedAddItem">➕ Legg til produkt</button>
         <button type="button" id="savedRepairImages" class="wide">🖼️ Hent manglende bilder</button>
         <button type="button" id="savedTransfer" class="primary wide">🛒 Legg hele listen til handlelisten</button>
+      <p id="savedTransferFeedback" class="muted" aria-live="polite"></p>
       <p class="muted">Ved overføring får du velge hva som skal skje med varer som allerede finnes.</p>
     </div></div>`;
   const shopSection=$('shop');
@@ -2166,6 +2167,7 @@
     await openSavedList(activeSavedList);await loadSavedLists();
   }
     async function transferSavedList(){
+      const feedback=$('savedTransferFeedback');if(feedback)feedback.textContent='Kontrollerer varer i lagret liste ...';
       if(!activeSavedList||!savedListItems.length)throw Error('Legg til produkter i listen først.');
       await refresh();
       const imported=check(await db.from('saved_list_imports').select('*').eq('family_id',family.id));
@@ -2173,8 +2175,14 @@
       let added=0,skipped=0;
       for(const item of savedListItems){
         // Already imported from this saved list: do not add again, even after refreshing.
-        if(imported.some(r=>r.list_id===activeSavedList.id&&r.saved_item_id===item.id)){
-          skipped++;continue;
+        const prior=imported.find(r=>r.list_id===activeSavedList.id&&r.saved_item_id===item.id);
+        if(prior){
+          const stillPresent=prior.shopping_item_id && current.some(x=>x.id===prior.shopping_item_id);
+          if(stillPresent){skipped++;continue;}
+          if(!confirm('«'+item.name+'» er registrert som tidligere gjennomgått, men finnes ikke lenger på aktiv handleliste. Legge den til på nytt?')){skipped++;continue;}
+          // Only clear this single stale import marker after explicit approval.
+          check(await db.from('saved_list_imports').delete().eq('id',prior.id).eq('family_id',family.id));
+          const i=imported.indexOf(prior);if(i>=0)imported.splice(i,1);
         }
         const matches=current.filter(x=>!x.purchased&&sameProduct(x,item));
         const home=pantry.filter(x=>sameProduct(x,item)&&Number(x.quantity)>0&&
@@ -2217,7 +2225,8 @@
       }
       await refresh();
       savedStatus('✅ '+added+' varelinjer lagt til, '+skipped+' hoppet over eller allerede gjennomgått.');
-        if(added>0)await priceEntireShoppingList();
+      if(feedback)feedback.textContent=added?'✅ '+added+' varer overført.':skipped?'Ingen nye varer overført. '+skipped+' varer var allerede gjennomgått eller ble hoppet over.':'Ingen varer overført.';
+          if(added>0){try{await priceEntireShoppingList();}catch(e){msg('✅ Varene ble overført, men prissøk feilet: '+e.message);}}
     }
   $('savedNew').addEventListener('click',()=>run(()=>openSavedList(null)));
   $('savedReload').addEventListener('click',()=>run(loadSavedLists));

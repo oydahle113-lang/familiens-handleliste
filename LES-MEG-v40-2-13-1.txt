@@ -1,0 +1,1 @@
+40.2.13.1: Håndter tidligere importerte varer som ikke lenger finnes på aktiv handleliste. Vis overføringsstatus ved knappen. Prissøk feiler ikke selve overføringen. Ingen SQL-endring. Ta backup først. Ikke testet mot aktiv Supabase.
