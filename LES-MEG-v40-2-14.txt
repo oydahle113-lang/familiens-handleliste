@@ -1,0 +1,1 @@
+40.2.14: Prisforslag og laveste sammenlignbare butikk vises på varekort med produktbilde. Antall butikker og tidspunkt vises. Ingen butikk eller pris lagres automatisk. Ukjente priser holdes utenfor delsum. Bruk samme index.html som 40.2.13.1. Ingen SQL. Ta backup. Ikke testet mot aktiv Supabase.
