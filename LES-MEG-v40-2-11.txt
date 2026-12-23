@@ -1,0 +1,14 @@
+Familieappen 40.2.11
+- «Mer → Lagre i liste»: velg flere lagrede lister, kopierer bilde/GTIN/pakning, hopper over allerede eksisterende vare i samme liste.
+- Bildene vises på produktene inne i lagrede lister.
+- Overføring fra lagret liste: per vare vises beholdning hjemme, aktiv handleliste, anbefalt antall, og valg for anbefalt/hele/ikke legg til.
+- Ingen automatisk lagerendring. Hver kilde registreres i saved_list_imports for å hindre ny import av samme malvare.
+- Eksisterende aktive handlelistevarer endres ikke automatisk; import legger eventuelt til en egen varelinje.
+VIKTIG: Dette er en konservativ første implementasjon. En vare fra samme mal kan ikke importeres på nytt etter at den er registrert som gjennomgått, uten at importhistorikken administreres. Andre listemaler blir kontrollert mot aktiv handleliste og lager. Manuelle endringer i handlelisten kan påvirke anbefalingen. Utløpsdato uten dato behandles som tilgjengelig beholdning. Kontrollér alltid pakningsstørrelse.
+
+INSTALLASJON:
+1. Ta sikkerhetskopi av dagens app.js/index.html og Supabase.
+2. Kjør 40-2-11-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub og commit.
+4. Åpne appen på nytt. Test først med en ny testliste og én vare.
+Ingen eksisterende data slettes av SQL-skriptet. Ikke testet mot aktiv database.
