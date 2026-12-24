@@ -1,0 +1,7 @@
+Familieappen 40.2.17
+
+Rettelse: Usikre produktforslag kan velges manuelt etter tydelig bekreftelse av navn, pakning, GTIN, pris og butikk. Ved valg oppdateres også produktnavn og tilgjengelig bilde. «Gjør handlelisten klar» viser flere forslag når navnene er ufullstendige. Tidligere manuelt godkjente produktnavn huskes lokalt i nettleseren for familien, men krever ny godkjenning og synkroniseres ikke mellom enheter.
+
+Installer: Ta sikkerhetskopi av app.js og index.html, erstatt begge i GitHub og åpne appen på nytt. Ingen ny SQL.
+
+Begrensning: Pris/tilbud er ikke garantert oppdatert; sjekk at pris gjelder pakken. Koden er syntakskontrollert, ikke testet mot aktiv Supabase.

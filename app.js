@@ -454,12 +454,15 @@
       const content=document.createElement('div');area.append(content);
       content.textContent='Søker priser hos Kassalapp ...';
       try{
-        const items=await fetchPriceSuggestions(x.name);
+        let preferred=null;
+        try{preferred=JSON.parse(localStorage.getItem('familieapp-approved-products-v1-'+family.id)||'{}')[norm(x.name)];}catch(e){}
+        const items=await fetchPriceSuggestions(preferred?.label||x.name);
         if(activePricePanel !== area || !area.isConnected)return;
         content.replaceChildren();
         const note=document.createElement('p');note.className='muted';
         note.textContent='Velg samme produkt og pakningsstørrelse. Prisene er registrerte Kassalapp-priser og kan avvike i din butikk. Pris per pakke må passe mengdeenheten i handlelisten.';
         content.append(note);
+        if(preferred){const hint=document.createElement('p');hint.className='notice';hint.textContent='❤️ Tidligere godkjent på denne enheten: '+preferred.label+' (GTIN '+(preferred.gtin||'ukjent')+'). Kontroller før du velger.';content.append(hint);}
         if(!items.length){content.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
         const matched=items.filter(i=>i.matchScore>=2 && (!x.gtin || i.gtin===x.gtin));
         const warning=document.createElement('p');warning.className='muted';
@@ -480,17 +483,30 @@
             line.prepend(preview);
           }
           const choose=btn('Bruk denne prisen og butikken',()=>run(async()=>{
-            if(item.matchScore<2){msg('Usikkert produktreff. Søk mer spesifikt før du velger pris.');return;}
+            const manualChoice=item.matchScore<2 || (x.gtin && validGtin(x.gtin)!==validGtin(item.gtin));
+            if(manualChoice){
+              const details='Du velger manuelt et usikkert produktforslag.\n\nFra handlelisten: '+x.name+' ('+x.quantity+' '+x.unit+')'+
+                '\nValgt produkt: '+item.label+'\nPakning: '+(item.size||'ikke oppgitt')+
+                '\nGTIN: '+(item.gtin||'mangler')+'\nPris: '+kr(item.best.price)+' hos '+item.best.store+
+                '\n\nKontroller at dette er riktig vare og at antallet gjelder pakker, ikke enkeltpoteter eller kg. Vil du bruke dette produktet?';
+              if(!confirm(details))return;
+            }
             if(item.best.store === 'Butikk ikke oppgitt'){msg('Butikk mangler for dette treffet. Velg et annet produkt.');return;}
             if(!confirm('Bruke '+kr(item.best.price)+' hos '+item.best.store+' for '+x.name+'? Kontroller at mengde og pakning stemmer.'))return;
             // Behold eget bilde (image_path) eller tidligere valgt bilde (image_url).
             const info=packageInfo(item.size||item.label);
             if(!item.gtin && !confirm('GTIN mangler. Produktet kan ikke sammenlignes sikkert mellom butikker. Vil du likevel lagre prisforslaget?'))return;
             if(x.unit!=='stk' && x.unit!=='pakker' && x.unit!=='pk' && !info){msg('Pakningsstørrelse mangler. Kan ikke beregne riktig linjesum for '+x.unit+'.');return;}
-            const updates={price:item.best.price,store:item.best.store,gtin:item.gtin||x.gtin||null,package_size:item.size||item.label,price_basis:'package'};
+            const updates={name:item.label,price:item.best.price,store:item.best.store,gtin:item.gtin||x.gtin||null,package_size:item.size||item.label,price_basis:'package'};
             if(!x.image_path && !x.image_url && item.imageUrl)updates.image_url=item.imageUrl;
             check(await db.from('shopping_items').update(updates)
               .eq('id',x.id).eq('family_id',family.id));
+            try{
+              const key='familieapp-approved-products-v1-'+family.id;
+              const known=JSON.parse(localStorage.getItem(key)||'{}');
+              known[norm(x.name)]={label:item.label,gtin:item.gtin||null,size:item.size||null};
+              localStorage.setItem(key,JSON.stringify(known));
+            }catch(e){console.warn('Kunne ikke lagre lokal produktpreferanse',e);}
             closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+(item.gtin?' · GTIN '+item.gtin:' · GTIN ikke tilgjengelig')+'.');
           }));
           line.append(text,choose);content.append(line);
@@ -544,7 +560,7 @@
         try{
           const offers=await fetchPriceSuggestions(x.name);
           const exact=offers.filter(o=>compatiblePrice(x,o)&&o.matchScore>=2&&o.best?.store&&o.best.store!=='Butikk ikke oppgitt');
-          const candidates=exact.length?exact:offers.filter(o=>o.matchScore>=2).slice(0,6);
+          const candidates=exact.length?exact:offers.slice(0,8);
           if(!candidates.length){detail.textContent='🔴 Ingen godt nok produktforslag. Beholdes uendret.';continue;}
           const select=document.createElement('select');select.style.width='100%';
           const initial=document.createElement('option');initial.value='';initial.textContent='Velg produkt (ingen endring)';select.append(initial);
