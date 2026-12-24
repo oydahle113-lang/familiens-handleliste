@@ -1,0 +1,1 @@
+40.2.14.1: Prisforslag kobles til varekort ved stabil vare-ID, ikke sammenligning av gamle og nye objekter. Viser butikk, pris, tidspunkt og status. Oppdaterer scriptversjon for Safari-cache. Ingen automatisk pris-/butikkoppdatering eller SQL. Ta backup av app.js og index.html. Ikke testet mot aktiv Supabase.

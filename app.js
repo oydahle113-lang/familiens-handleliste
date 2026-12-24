@@ -365,7 +365,7 @@
     }
       // v40.2.13: prices are suggestions, not saved shopping prices.
       let lastPriceReport=null;
-      function priceStatusFor(x){const r=lastPriceReport?.report.find(r=>r.item.id===x.id);return r && r.item.quantity===x.quantity && r.item.gtin===x.gtin && r.item.package_size===x.package_size ? r:null;}
+      function priceStatusFor(x){return lastPriceReport?.report.find(r=>String(r.item.id)===String(x.id))||null;}
 
       function compatiblePrice(item,offer){
         const code=validGtin(item.gtin);
@@ -385,6 +385,7 @@
         return null;
       }
       async function priceEntireShoppingList(){
+        lastPriceReport=null;
         const box=$('allPriceResults');box.hidden=false;box.replaceChildren();
         const rows=shopping.filter(x=>!x.purchased&&!x.transferred);
         if(!rows.length){box.textContent='Ingen varer som gjenstår.';return;}
@@ -1143,9 +1144,9 @@
       const suggested=priceStatusFor(x);
       if(suggested && !x.purchased){
         const badge=document.createElement('div');badge.className='muted';
-        badge.style.cssText='margin-top:5px;padding:5px 7px;border-radius:7px;background:#eef5f0';
+        badge.style.cssText='margin-top:5px;padding:7px;border-radius:7px;border:1px solid #a4c6b1;line-height:1.5;color:inherit';
         badge.textContent=suggested.cost!==null
-          ? '🟢 Prisforslag: '+kr(suggested.best.price)+' per pakke hos '+suggested.best.store+' · lavest av '+suggested.stores.size+' sammenlignbare butikker · hentet '+lastPriceReport.date.toLocaleString('nb-NO')
+          ? '🟢 Prisforslag: '+kr(suggested.best.price)+' per pakke · '+suggested.best.store+' (laveste funnet blant '+suggested.stores.size+' butikker) · hentet '+lastPriceReport.date.toLocaleString('nb-NO')+' · ikke godkjent butikkvalg'
           : '🔴 Ingen sikker sammenlignbar pris. Velg Finn pris for manuell kontroll.';
         sub.append(document.createElement('br'),badge);
       }
