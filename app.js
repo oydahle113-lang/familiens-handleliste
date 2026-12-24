@@ -2107,6 +2107,7 @@
       <button type="button" id="savedAddItem">➕ Legg til produkt</button>
         <button type="button" id="savedRepairImages" class="wide">🖼️ Hent manglende bilder</button>
         <button type="button" id="savedTransfer" class="primary wide">🛒 Legg hele listen til handlelisten</button>
+      <div id="savedTransferReview" class="card" hidden></div>
       <p id="savedTransferFeedback" class="muted" aria-live="polite"></p>
       <p class="muted">Ved overføring får du velge hva som skal skje med varer som allerede finnes.</p>
     </div></div>`;
@@ -2267,67 +2268,79 @@
     $('savedItemName').value='';$('savedItemQty').value='1';
     await openSavedList(activeSavedList);await loadSavedLists();
   }
+    // v40.2.16: preview all decisions before writing to Supabase.
+    let savedTransferBusy=false;
     async function transferSavedList(){
-      const feedback=$('savedTransferFeedback');if(feedback)feedback.textContent='Kontrollerer varer i lagret liste ...';
+      if(savedTransferBusy)return;
+      const feedback=$('savedTransferFeedback');
       if(!activeSavedList||!savedListItems.length)throw Error('Legg til produkter i listen først.');
+      feedback.textContent='Kontrollerer listen ...';
       await refresh();
       const imported=check(await db.from('saved_list_imports').select('*').eq('family_id',family.id));
-      const current=shopping.map(x=>({...x}));
-      let added=0,skipped=0;
-      for(const item of savedListItems){
-        // Already imported from this saved list: do not add again, even after refreshing.
+      const current=shopping.filter(x=>!x.purchased);
+      const rows=savedListItems.map(item=>{
         const prior=imported.find(r=>r.list_id===activeSavedList.id&&r.saved_item_id===item.id);
-        if(prior){
-          const stillPresent=prior.shopping_item_id && current.some(x=>x.id===prior.shopping_item_id);
-          if(stillPresent){skipped++;continue;}
-          if(!confirm('«'+item.name+'» er registrert som tidligere gjennomgått, men finnes ikke lenger på aktiv handleliste. Legge den til på nytt?')){skipped++;continue;}
-          // Only clear this single stale import marker after explicit approval.
-          check(await db.from('saved_list_imports').delete().eq('id',prior.id).eq('family_id',family.id));
-          const i=imported.indexOf(prior);if(i>=0)imported.splice(i,1);
-        }
-        const matches=current.filter(x=>!x.purchased&&sameProduct(x,item));
-        const home=pantry.filter(x=>sameProduct(x,item)&&Number(x.quantity)>0&&
-          (!x.expiry_date||expiryDays(x.expiry_date)>=0)).reduce((sum,x)=>sum+Number(x.quantity),0);
-        const onList=matches.reduce((sum,x)=>sum+Number(x.quantity),0);
-        const needed=Math.max(0,Number(item.quantity)-home-onList);
-        const uncertain=!validGtin(item.gtin)||matches.some(x=>!validGtin(x.gtin));
-        const description='«'+item.name+'» ('+item.quantity+' '+item.unit+')\n'+
-          'Aktiv handleliste: '+onList+' '+item.unit+'\nHjemme (ikke utløpt): '+home+' '+item.unit+'\n'+
-          'Forslag: kjøp '+needed+' '+item.unit+'\n'+
-          (uncertain?'⚠️ Produktidentitet er ikke bekreftet med GTIN. Kontroller pakningen.\n':'')+
-          '1 = Legg til anbefalt antall som egen varelinje\n'+
-          '2 = Legg til hele mengden som egen varelinje\n'+
-          '3 = Ikke legg til (marker som gjennomgått)\n'+
-          'Avbryt = stopp overføringen';
-        const answer=prompt(description,'1');
-        if(answer===null)break;
-        if(!['1','2','3'].includes(answer.trim()))throw Error('Velg 1, 2 eller 3.');
-        const qty=answer.trim()==='1'?needed:answer.trim()==='2'?Number(item.quantity):0;
-        // A successful import is recorded separately, allowing us to avoid counting the same list twice.
-        // Keep a separate line so a later list cannot silently change an earlier list's contribution.
-        if(qty>0){
-          const inserted=check(await db.from('shopping_items').insert({family_id:family.id,name:item.name,
-            quantity:qty,unit:item.unit,store:'',price:null,added_by:user.id,
-            image_path:item.image_path||null,image_url:item.image_url||null,
-            gtin:validGtin(item.gtin)||null,package_size:item.package_size||null}).select('*').single());
-          try{
-            check(await db.from('saved_list_imports').insert({family_id:family.id,list_id:activeSavedList.id,
-              saved_item_id:item.id,shopping_item_id:inserted.id,quantity_added:qty}));
-          }catch(e){
-            // Do not delete a successfully created shopping item automatically.
-            throw Error('Varen ble lagt til, men koblingen til malen ble ikke lagret. Ikke prøv på nytt før du har kontrollert handlelisten: '+e.message);
+        const stillPresent=!!(prior?.shopping_item_id&&shopping.some(x=>x.id===prior.shopping_item_id));
+        const matches=current.filter(x=>sameProduct(x,item));
+        const onList=matches.reduce((s,x)=>s+Number(x.quantity),0);
+        const home=pantry.filter(x=>sameProduct(x,item)&&Number(x.quantity)>0&&(!x.expiry_date||expiryDays(x.expiry_date)>=0)).reduce((s,x)=>s+Number(x.quantity),0);
+        const quantity=Number(item.quantity);
+        const needed=Math.max(0,quantity-home-onList);
+        return {item,prior,stillPresent,onList,home,needed,uncertain:!validGtin(item.gtin),defaultAction:stillPresent?'skip':prior?'skip':onList||home?'recommended':'all'};
+      });
+      const panel=$('savedTransferReview');panel.hidden=false;panel.replaceChildren();
+      const header=document.createElement('h4');header.textContent='🛒 Gjennomgå overføring: '+rows.length+' varer';panel.append(header);
+      const summary=document.createElement('p');summary.className='muted';
+      summary.textContent=rows.filter(r=>r.defaultAction==='all').length+' nye · '+rows.filter(r=>r.onList>0).length+' på handlelisten · '+rows.filter(r=>r.home>0).length+' på lager · '+rows.filter(r=>r.uncertain).length+' uten GTIN. Ingen varer endres før du godkjenner.';panel.append(summary);
+      const bulkLabel=document.createElement('label');bulkLabel.textContent='Standardvalg for varer som ikke allerede er overført';panel.append(bulkLabel);
+      const bulk=document.createElement('select');
+      [['default','Bruk anbefalt antall, nye varer fullt antall'],['all','Legg til hele mengden'],['skip','Hopp over alle']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;bulk.append(o);});panel.append(bulk);
+      const list=document.createElement('div');panel.append(list);
+      const selects=[];
+      rows.forEach(r=>{
+        const row=document.createElement('div');row.className='row';
+        const title=document.createElement('strong');title.textContent=r.item.name+' · '+r.item.quantity+' '+r.item.unit;row.append(title);
+        const sub=document.createElement('div');sub.className='muted';
+        sub.textContent=(r.stillPresent?'Allerede overført · ':'')+'Handleliste: '+r.onList+' · Lager: '+r.home+' · Forslag: '+r.needed+(r.uncertain?' · ⚠️ GTIN mangler':'');row.append(sub);
+        const select=document.createElement('select');select.style.width='100%';
+        [['skip','Ikke legg til'],['recommended','Legg til anbefalt antall ('+r.needed+')'],['all','Legg til hele mengden ('+r.item.quantity+')']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o);});
+        select.value=r.defaultAction;row.append(select);list.append(row);selects.push(select);
+      });
+      bulk.addEventListener('change',()=>rows.forEach((r,i)=>{if(r.stillPresent)return;selects[i].value=bulk.value==='default'?r.defaultAction:bulk.value;}));
+      const actions=document.createElement('div');actions.className='actions';panel.append(actions);
+      actions.append(btn('❌ Avbryt',()=>{panel.hidden=true;feedback.textContent='Overføring avbrutt. Ingen endringer gjort.';}));
+      actions.append(btn('✅ Overfør valgte varer',()=>run(async()=>{
+        if(savedTransferBusy)return;
+        const decisions=rows.map((r,i)=>({...r,action:selects[i].value}));
+        const count=decisions.filter(r=>r.action!=='skip'&&!r.stillPresent&&(r.action==='all'?Number(r.item.quantity):r.needed)>0).length;
+        if(!confirm('Overføre '+count+' varelinjer? Valgene kan ikke angres samlet.'))return;
+        savedTransferBusy=true;let added=0,skipped=0;
+        panel.querySelectorAll('button,select').forEach(el=>el.disabled=true);
+        try{
+          for(const r of decisions){
+            if(r.stillPresent){skipped++;continue;}
+            const qty=r.action==='all'?Number(r.item.quantity):r.action==='recommended'?r.needed:0;
+            // Only clear an old import marker when actually importing again.
+            if(r.prior&&qty>0){check(await db.from('saved_list_imports').delete().eq('id',r.prior.id).eq('family_id',family.id));}
+            if(r.prior&&qty===0){skipped++;continue;}
+            if(qty>0){
+              const inserted=check(await db.from('shopping_items').insert({family_id:family.id,name:r.item.name,quantity:qty,unit:r.item.unit,added_by:user.id,
+                image_path:r.item.image_path||null,image_url:r.item.image_url||null,gtin:validGtin(r.item.gtin)||null,package_size:r.item.package_size||null}).select('*').single());
+              try{check(await db.from('saved_list_imports').insert({family_id:family.id,list_id:activeSavedList.id,saved_item_id:r.item.id,shopping_item_id:inserted.id,quantity_added:qty}));}
+              catch(e){throw Error('Varen '+r.item.name+' er lagt til, men importkoblingen feilet. Kontroller handlelisten før du prøver igjen: '+e.message);}
+              added++;
+            }else{
+              check(await db.from('saved_list_imports').insert({family_id:family.id,list_id:activeSavedList.id,saved_item_id:r.item.id,quantity_added:0}));skipped++;
+            }
           }
-          current.push(inserted);added++;
-        }else{
-          check(await db.from('saved_list_imports').insert({family_id:family.id,list_id:activeSavedList.id,
-            saved_item_id:item.id,quantity_added:0}));skipped++;
-        }
-        imported.push({list_id:activeSavedList.id,saved_item_id:item.id});
-      }
-      await refresh();
-      savedStatus('✅ '+added+' varelinjer lagt til, '+skipped+' hoppet over eller allerede gjennomgått.');
-      if(feedback)feedback.textContent=added?'✅ '+added+' varer overført.':skipped?'Ingen nye varer overført. '+skipped+' varer var allerede gjennomgått eller ble hoppet over.':'Ingen varer overført.';
-          if(added>0){try{await priceEntireShoppingList();}catch(e){msg('✅ Varene ble overført, men prissøk feilet: '+e.message);}}
+          panel.hidden=true;await refresh();
+          feedback.textContent='✅ '+added+' varelinjer overført · '+skipped+' hoppet over.';
+          savedStatus(feedback.textContent);
+          if(added){try{await priceEntireShoppingList();}catch(e){feedback.textContent+=' Prissøk feilet: '+e.message;}}
+        }catch(e){feedback.textContent='⚠️ Delvis overføring mulig ('+added+' lagt til). Kontroller handlelisten før nytt forsøk. '+e.message;throw e;}
+        finally{savedTransferBusy=false;panel.querySelectorAll('button,select').forEach(el=>el.disabled=false);}
+      })));
+      feedback.textContent='Velg for alle varer i oversikten, og bekreft én gang.';
     }
   $('savedNew').addEventListener('click',()=>run(()=>openSavedList(null)));
   $('savedReload').addEventListener('click',()=>run(loadSavedLists));

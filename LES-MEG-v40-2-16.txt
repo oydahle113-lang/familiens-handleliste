@@ -1,0 +1,7 @@
+Familieappen v40.2.16
+
+NYTT: Samlet gjennomgang ved overføring av lagrede handlelister. Standardvalg for alle varer, individuelt valg per vare, én godkjenning, oppsummering og prissøk etter vellykket overføring. Tidligere importerte varer hoppes over som standard. Ingen lagerdata endres.
+
+INSTALLASJON: Ta sikkerhetskopi av app.js og index.html. Erstatt begge i GitHub. Ingen SQL. Test med en liten liste først.
+
+VIKTIG: Overføring er flere separate databaseoperasjoner, ikke en atomisk transaksjon. Ved feil kan noen varer allerede være lagt til; kontroller aktiv handleliste før du prøver igjen. Ikke live-testet mot Supabase.
