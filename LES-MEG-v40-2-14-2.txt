@@ -1,0 +1,1 @@
+40.2.14.2: Ny knapp Bruk pris og butikk på varekort med sikkert GTIN-treff og sammenlignbar pakkepris. Krever bekreftelse med produkt, GTIN, pakning, butikk, pris og dato. Skriver kun price, store og price_basis til shopping_items; bilder og GTIN beholdes. Tilbudsstatus kan ikke verifiseres i denne versjonen. Ingen SQL. Ta sikkerhetskopi. Ikke testet mot aktiv Supabase.

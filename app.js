@@ -1178,6 +1178,30 @@
       label.classList.add("shopping-bought-toggle");
       actions.classList.add("shopping-quick-actions");
       actions.append(label);
+      if(suggested && suggested.cost!==null && suggested.best && !x.purchased && !x.transferred){
+        actions.append(btn('✅ Bruk pris og butikk',()=>run(async()=>{
+          const current=shopping.find(v=>String(v.id)===String(x.id));
+          if(!current){msg('Varen finnes ikke lenger på handlelisten. Oppdater prissøket.');return;}
+          const choice=priceStatusFor(current);
+          if(!choice || choice.cost===null || !choice.best || !choice.best.product ||
+             !compatiblePrice(current,choice.best.product) || choice.best.product.matchScore<2){
+            msg('Prisforslaget kan ikke bekreftes mot samme GTIN og pakning. Søk på nytt.');return;
+          }
+          const offer=choice.best;
+          const pkg=choice.best.product;
+          const size=pkg.size||current.package_size||'Ukjent';
+          const message='Godkjenne pris og butikk?\n\n'+current.name+
+            '\nGTIN: '+(current.gtin||'mangler')+'\nPakning: '+size+
+            '\nButikk: '+offer.store+'\nPris per pakke: '+kr(offer.price)+
+            '\nHentet: '+lastPriceReport.date.toLocaleString('nb-NO')+
+            '\n\nPrisforslaget er ikke bekreftet dagspris. Tilbudsstatus og gyldighet er ikke verifisert. Kontroller pakningen og butikkprisen.';
+          if(!confirm(message))return;
+          check(await db.from('shopping_items').update({price:offer.price,store:offer.store,price_basis:'package'})
+            .eq('id',current.id).eq('family_id',family.id));
+          await refresh();
+          msg('✅ Pris og butikk lagret for '+current.name+'. Produktbilde og GTIN er beholdt.');
+        })));
+      }
       if (x.purchased && !x.transferred)
         actions.append(btn("📦 Legg på lager", () => run(() => transfer(x))));
       const removeButton = btn("🗑️ Fjern", () =>
