@@ -1,0 +1,12 @@
+Familieappen 40.2.22 - Ukens tilbudsaviser
+
+Nytt: Lenker under Tilbud til KIWI, REMA 1000, MENY, Coop Extra/Obs, SPAR og Europris. Åpnes i ny fane. Ingen automatisk tolking av tilbudsaviser.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av dagens GitHub-filer.
+2. Last opp index.html og app.js fra pakken og erstatt eksisterende filer.
+3. Behold/last opp theme-*.png hvis de ikke allerede ligger i GitHub.
+4. Commit changes og last siden på nytt.
+Ingen ny SQL.
+
+Kontroll: Åpne Tilbud > Ukens tilbudsaviser og trykk en butikklenke. Butikkens nettsted kan kreve valg av lokal butikk.

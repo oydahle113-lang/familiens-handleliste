@@ -198,10 +198,8 @@
       if(prior){if(!confirm('Slutte å følge tilbud på «'+x.name+'»?'))return;
         check(await db.from('family_offer_watch').delete().eq('id',prior.id).eq('family_id',family.id));
       }else{
-        const raw=prompt('Varsle ved pris per pakke under (kr). La stå tomt for å følge alle priser.\n'+x.name+' · GTIN '+(validGtin(x.gtin)||'mangler'), '');
-        if(raw===null)return;
-        const limit=raw.trim()?Number(raw.replace(',','.')):null;
-        if(limit!==null&&(!Number.isFinite(limit)||limit<=0||limit>100000)){msg('Ugyldig ønsket pris.');return;}
+        // One tap to follow. Optional threshold can be set later in the watch list.
+        const limit=null;
         const known=registeredProduct(x);
         const identity={...x,gtin:validGtin(x.gtin)||validGtin(known?.gtin),package_size:x.package_size||known?.package_size};
         const row={family_id:family.id,watch_key:watchKey(identity),product_name:identity.name,
@@ -218,7 +216,7 @@
       for(const x of watchedProducts){
         const row=document.createElement('div');row.className='row';
         const name=document.createElement('strong');name.textContent=x.product_name;
-        const detail=document.createElement('p');detail.className='muted';detail.textContent='GTIN: '+(x.gtin||'mangler')+' · Pakning: '+(x.package_size||'ukjent')+' · Ønsket pris: '+(x.target_price==null?'alle priser':kr(Number(x.target_price)));
+        const detail=document.createElement('p');detail.className='muted';detail.textContent='GTIN: '+(x.gtin||'mangler')+' · Pakning: '+(x.package_size||'ukjent')+' · '+(x.target_price==null?'Følger alle sammenlignbare priser':'Valgfri prisgrense: '+kr(Number(x.target_price)));
         row.append(name,detail,btn('✏️ Prisgrense',()=>run(async()=>{
           const raw=prompt('Ny ønsket maksimalpris per pakke (tomt = alle priser)',x.target_price==null?'':String(x.target_price));
           if(raw===null)return;const n=raw.trim()?Number(raw.replace(',','.')):null;
@@ -242,14 +240,34 @@
         try{
           const found=await fetchPriceSuggestions(x.product_name);
           const exact=found.filter(o=>compatiblePrice(x,o));
-          const prices=exact.flatMap(o=>o.prices.map(v=>({...v,product:o}))).filter(v=>v.store&&v.store!=='Butikk ikke oppgitt');
-          prices.sort((a,b)=>a.price-b.price);
+          const observations=exact.flatMap(o=>o.prices.map(v=>({...v,product:o})))
+            .filter(v=>v.store&&v.store!=='Butikk ikke oppgitt'&&Number.isFinite(v.price)&&v.price>=0);
+          const stores=new Map();
+          for(const observation of observations){
+            const prev=stores.get(observation.store);
+            if(!prev||observation.price<prev.price)stores.set(observation.store,observation);
+          }
+          const prices=[...stores.values()].sort((a,b)=>a.price-b.price);
           const best=prices[0];
-          if(!validGtin(x.gtin)){info.textContent='⚠️ GTIN mangler. Identifiser varen med Finn pris først. Ingen automatisk prisvarsling.';continue;}
+          if(!validGtin(x.gtin)){info.textContent='⚠️ GTIN mangler. Identifiser varen med Finn pris først. Ingen sikker sammenligning.';continue;}
           if(!best){info.textContent='Ingen sammenlignbar pris med samme GTIN tilgjengelig.';continue;}
           const qualifies=x.target_price==null||best.price<=Number(x.target_price);
-          info.textContent=(qualifies?'🟢 Innenfor ønsket pris':'🟡 Over ønsket pris')+' · '+kr(best.price)+' hos '+best.store+' · '+prices.length+' prisregistreringer · GTIN '+x.gtin+' · hentet '+new Date().toLocaleString('nb-NO')+'. Registrert pris, ikke dokumentert tilbudsavis.';
-          if(qualifies)row.append(btn('🛒 Legg til handlelisten',()=>run(async()=>{
+          info.textContent='🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+
+            ' · '+prices.length+' butikker sammenlignet · GTIN '+x.gtin+
+            ' · hentet '+new Date().toLocaleString('nb-NO')+
+            '. Laveste funnet, ikke nødvendigvis billigst i alle butikker. Ingen annonsert tilbudsstatus bekreftet.'+
+            (x.target_price!=null?(qualifies?' ✅ Innenfor din prisgrense.':' 🟡 Over din prisgrense.'):'');
+          const comparison=document.createElement('details');comparison.className='price-summary-row';
+          const heading=document.createElement('summary');heading.textContent='🏪 Se priser hos '+prices.length+' butikker';comparison.append(heading);
+          for(const v of prices){
+            const line=document.createElement('div');line.className='muted';
+            line.textContent=v.store+' · '+kr(v.price)+(v===best?' · 🥇 Laveste funnet':
+              ' · '+kr(v.price-best.price)+' dyrere per pakke');
+            comparison.append(line);
+          }
+          if(prices.length===1){const note=document.createElement('p');note.className='muted';note.textContent='Kun én butikk har sammenlignbar pris. Kan ikke fastslå at dette er billigst totalt.';comparison.append(note);}
+          row.append(comparison);
+          row.append(btn('🛒 Legg til handlelisten',()=>run(async()=>{
             if(!confirm('Legge til én pakke '+x.product_name+' fra '+best.store+' til '+kr(best.price)+'? Kontroller prisen i butikk.'))return;
             const existing=shopping.find(y=>!y.purchased&&validGtin(y.gtin)===x.gtin);
             if(existing){msg('Varen finnes allerede i handlelisten. Ingen duplikat lagt til.');return;}
