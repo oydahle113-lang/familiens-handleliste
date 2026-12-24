@@ -440,7 +440,7 @@
           const heading=document.createElement('summary');
           heading.textContent=x.name+' · '+x.quantity+' '+x.unit+' · '+(cost!==null?kr(cost)+' hos '+best.store:best?'⚠️ Pakningsberegning må kontrolleres':'⚠️ Ingen bekreftet GTIN-pris');
           const detail=document.createElement('p');detail.className='muted';
-          detail.textContent=found?.error?'Søk feilet: '+found.error:best?'Samme GTIN: '+x.gtin+' · '+[...stores.values()].sort((a,b)=>a.price-b.price).map(v=>v.store+' '+kr(v.price)+' per pakke').join(' · '):'Ingen sikkert GTIN-treff. Bruk Finn pris på varen for manuell kontroll.';
+          detail.textContent=found?.error?'Søk feilet: '+found.error:best?'Samme GTIN: '+(identity.gtin||'ukjent')+' · '+[...stores.values()].sort((a,b)=>a.price-b.price).map(v=>v.store+' '+kr(v.price)+' per pakke').join(' · '):'Ingen sikkert GTIN-treff. Bruk Finn pris på varen for manuell kontroll.';
           const coverage=document.createElement('p');coverage.className='muted';coverage.textContent='Sammenlignbare priser fra '+stores.size+' butikk(er): '+([...stores.keys()].join(', ')||'ingen')+'. '+(best?'Laveste funnet blant disse, ikke nødvendigvis alle butikker.':'Ingen sikker prissammenligning.');
           line.append(heading,detail,coverage);box.append(line);
         }
@@ -736,7 +736,7 @@
     const url=await imageFor(record);
     if (url) {row.prepend(imageNode(url,record.name));row.style.display="flow-root";}
   }
-  async function addStock(name, quantity, unit, location, imageUrl = null, imagePath = null, expiryDate = null) {
+  async function addStock(name, quantity, unit, location, imageUrl = null, imagePath = null, expiryDate = null, identity = null) {
     const existing = pantry.find(
       (x) =>
         norm(x.name) === norm(name) &&
@@ -752,7 +752,9 @@
             // Keep a manually uploaded photo; only fill an empty product-image URL.
             ...(!existing.image_path && !existing.image_url && imageUrl
               ? { image_url: imageUrl } : {}),
-            ...(imagePath ? { image_path: imagePath } : {}),
+            ...(imagePath && !existing.image_path ? { image_path: imagePath } : {}),
+              ...(!existing.gtin && validGtin(identity?.gtin) ? {gtin:validGtin(identity.gtin),package_size:identity.package_size||null} : {}),
+              ...(identity?.price!=null ? {last_purchase_price:identity.price,last_purchase_store:identity.store||null} : {}),
             updated_at: new Date().toISOString(),
           })
           .eq("id", existing.id)
@@ -762,7 +764,7 @@
       check(
         await db
           .from("pantry_items")
-          .insert({ family_id: family.id, name, quantity, unit, location, image_url:imageUrl, image_path:imagePath, expiry_date:expiryDate }),
+          .insert({ family_id: family.id, name, quantity, unit, location, image_url:imageUrl, image_path:imagePath, expiry_date:expiryDate,gtin:validGtin(identity?.gtin)||null,package_size:identity?.package_size||null,last_purchase_price:identity?.price??null,last_purchase_store:identity?.store||null }),
       );
     await refresh();
   }
@@ -873,7 +875,7 @@
     if (!chosen) return;
     // Mark shopping item as transferred only after every stock write succeeded.
     for (const part of chosen) {
-      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url), x.image_path || null, $("transferExpiry").value || null);
+      await addStock(x.name, part.quantity, x.unit, part.location, safeImage(x.image_url), x.image_path || null, $("transferExpiry").value || null, x);
     }
     check(
       await db
@@ -928,7 +930,11 @@
     if (raw === null) return;
     const amount = Number(raw.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0 || amount > 9999) { msg("Ugyldig antall."); return; }
-    const existing = shopping.find(y => !y.purchased && norm(y.name) === norm(x.name) && y.unit === x.unit);
+    const known=registeredProduct(x);
+      const code=validGtin(x.gtin)||validGtin(known?.gtin);
+      const packageSize=x.package_size||known?.package_size||null;
+      const existing = shopping.find(y => !y.purchased && y.unit === x.unit &&
+        (code && validGtin(y.gtin) ? validGtin(y.gtin)===code : norm(y.name)===norm(x.name)));
     let merge = false;
     if (existing) {
       merge = confirm("Varen står allerede på handlelisten.\nOK = øk antallet på eksisterende vare.\nAvbryt = legg inn egen linje.");
@@ -937,12 +943,13 @@
     if (mode === null) return;
     if (!["1","2","3"].includes(mode.trim())) { msg("Velg 1, 2 eller 3."); return; }
     if (merge) {
-      check(await db.from("shopping_items").update({quantity:Number(existing.quantity)+amount}).eq("id",existing.id).eq("family_id",family.id));
+      const patch={quantity:Number(existing.quantity)+amount};
+        if(code&&!existing.gtin){patch.gtin=code;patch.package_size=packageSize;}
+        check(await db.from("shopping_items").update(patch).eq("id",existing.id).eq("family_id",family.id));
     } else {
       const row={family_id:family.id,name:x.name,quantity:amount,unit:x.unit||"stk",store:"",price:null,added_by:user.id,image_url:x.image_url||null,image_path:x.image_path||null};
       // Pantry kan ha EAN i eldre eller nyere skjema; shopping_items bruker product_ean.
-      const ean=String(x.gtin||x.product_ean||x.ean||"").trim();
-      if (ean) row.product_ean=ean;
+      if(code){row.gtin=code;row.product_ean=code;row.package_size=packageSize;}
       check(await db.from("shopping_items").insert(row));
     }
     if (mode.trim() !== "1") {
@@ -956,7 +963,9 @@
       }
     }
     await refresh();
-    msg("✅ «"+x.name+"» er lagt til handlelisten." + (mode.trim()==="3" ? " Lageret er redusert (kastet)." : ""));
+    msg("✅ «"+x.name+"» er lagt til handlelisten." + (code?' GTIN: '+code+'.':' GTIN mangler, produkt må godkjennes.') + (mode.trim()==="3" ? " Lageret er redusert (kastet)." : ""));
+      if(code){try{await priceEntireShoppingList();}catch(e){msg('Varen er lagt til, men prissøket feilet: '+e.message);}}
+      else msg('✅ Varen er lagt til uten bekreftet GTIN. Bruk Finn pris for å identifisere produktet.');
   }
   async function correctStock(x) {
     const answer = prompt(

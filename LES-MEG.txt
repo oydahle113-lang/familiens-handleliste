@@ -1,0 +1,7 @@
+Familieappen v40.2.18.2
+1. Ta sikkerhetskopi av app.js, index.html og Supabase.
+2. Kjør SQL i Supabase SQL Editor.
+3. Last opp app.js og index.html i GitHub og commit.
+4. Test med en vare med bekreftet GTIN: kjøpt -> legg på lager -> kjøp igjen -> prisforslag.
+Prissøk viser forslag; butikk og pris endres ikke automatisk.
+Eldre lagervarer uten GTIN må identifiseres manuelt én gang.
