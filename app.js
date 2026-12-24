@@ -143,6 +143,7 @@
         .order("offer_price"),
     ]);
     shopping = check(s);
+    await loadFamilyProducts();
     pantry = check(p);
     const locSelect = $("loc");
     [...new Set(pantry.map(x => x.location).filter(Boolean))].forEach(v => {
@@ -367,6 +368,29 @@
       let lastPriceReport=null;
       function priceStatusFor(x){return lastPriceReport?.report.find(r=>String(r.item.id)===String(x.id))||null;}
 
+      // Family-shared approved product identities. Prices remain live suggestions.
+      let familyProducts=[];
+      async function loadFamilyProducts(){
+        const r=await db.from('family_products').select('*').eq('family_id',family.id);
+        if(r.error){console.warn('Produktregister ikke tilgjengelig. Kjør SQL for v40.2.18.',r.error);familyProducts=[];return;}
+        familyProducts=r.data||[];
+      }
+      function registeredProduct(x){
+        const gtin=validGtin(x.gtin);
+        if(gtin)return familyProducts.find(p=>p.gtin===gtin)||null;
+        return familyProducts.find(p=>p.alias_key===norm(x.name))||null;
+      }
+      function identifiedItem(x){
+        const p=registeredProduct(x);
+        return p?{...x,gtin:validGtin(x.gtin)||p.gtin,package_size:x.package_size||p.package_size,name:p.product_name||x.name}:x;
+      }
+      async function rememberFamilyProduct(alias,offer){
+        const code=validGtin(offer.gtin);if(!code)return;
+        const row={family_id:family.id,alias_key:norm(alias),gtin:code,product_name:offer.label,
+          package_size:offer.size||null,image_url:offer.imageUrl||null,updated_at:new Date().toISOString()};
+        check(await db.from('family_products').upsert(row,{onConflict:'family_id,alias_key'}));
+        await loadFamilyProducts();
+      }
       function compatiblePrice(item,offer){
         const code=validGtin(item.gtin);
         if(!code||validGtin(offer.gtin)!==code)return false;
@@ -392,18 +416,19 @@
         const title=document.createElement('h4');title.textContent='💰 Prisforslag for hele handlelisten';box.append(title);
         const stamp=document.createElement('p');stamp.className='muted';box.append(stamp);
         const report=[];
-        const unique=[...new Set(rows.map(x=>norm(x.name)))];
+        const unique=[...new Set(rows.map(x=>norm(identifiedItem(x).name)))];
         const looked=new Map();
         for(let i=0;i<unique.length;i++){
           stamp.textContent='Søker '+(i+1)+' av '+unique.length+' produkter ...';
-          try{looked.set(unique[i],{offers:await fetchPriceSuggestions(rows.find(x=>norm(x.name)===unique[i]).name)});}
+          try{looked.set(unique[i],{offers:await fetchPriceSuggestions(identifiedItem(rows.find(x=>norm(identifiedItem(x).name)===unique[i])).name)});}
           catch(e){looked.set(unique[i],{error:e.message||String(e)});}
         }
         const date=new Date();
         stamp.textContent='Hentet '+date.toLocaleString('nb-NO')+' · Priser er forslag, ikke bekreftede dagspriser.';
         for(const x of rows){
-          const found=looked.get(norm(x.name));
-          const exact=(found?.offers||[]).filter(o=>compatiblePrice(x,o)&&o.matchScore>=2);
+          const identity=identifiedItem(x);
+          const found=looked.get(norm(identity.name));
+          const exact=(found?.offers||[]).filter(o=>compatiblePrice(identity,o));
           const options=exact.flatMap(o=>o.prices.map(v=>({...v,product:o})))
             .filter(v=>v.store&&v.store!=='Butikk ikke oppgitt'&&Number.isFinite(v.price)&&v.price>=0);
           const stores=new Map();
@@ -456,7 +481,8 @@
       try{
         let preferred=null;
         try{preferred=JSON.parse(localStorage.getItem('familieapp-approved-products-v1-'+family.id)||'{}')[norm(x.name)];}catch(e){}
-        const items=await fetchPriceSuggestions(preferred?.label||x.name);
+        const familyChoice=registeredProduct(x);
+        const items=await fetchPriceSuggestions(familyChoice?.product_name||preferred?.label||x.name);
         if(activePricePanel !== area || !area.isConnected)return;
         content.replaceChildren();
         const note=document.createElement('p');note.className='muted';
@@ -507,6 +533,7 @@
               known[norm(x.name)]={label:item.label,gtin:item.gtin||null,size:item.size||null};
               localStorage.setItem(key,JSON.stringify(known));
             }catch(e){console.warn('Kunne ikke lagre lokal produktpreferanse',e);}
+            try{await rememberFamilyProduct(x.name,item);}catch(e){console.warn('Produktet ble lagret på handlelisten, men ikke i familiens produktregister',e);}
             closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+(item.gtin?' · GTIN '+item.gtin:' · GTIN ikke tilgjengelig')+'.');
           }));
           line.append(text,choose);content.append(line);
@@ -595,7 +622,8 @@
         const update={name:o.label,price:o.best.price,store:o.best.store,price_basis:'package',package_size:o.size||o.label};
         if(o.gtin)update.gtin=o.gtin;
         if(!r.x.image_path&&!r.x.image_url&&o.imageUrl)update.image_url=o.imageUrl;
-        try{check(await db.from('shopping_items').update(update).eq('id',r.x.id).eq('family_id',family.id));done++;}
+        try{check(await db.from('shopping_items').update(update).eq('id',r.x.id).eq('family_id',family.id));
+          try{await rememberFamilyProduct(r.x.name,o);}catch(e){console.warn('Produktregister kunne ikke oppdateres',e);}done++;}
         catch(e){failed.push(r.x.name+': '+(e.message||String(e)));}
       }
       await refresh();$('readyResults').hidden=true;
@@ -2294,7 +2322,8 @@
       await refresh();
       const imported=check(await db.from('saved_list_imports').select('*').eq('family_id',family.id));
       const current=shopping.filter(x=>!x.purchased);
-      const rows=savedListItems.map(item=>{
+      const rows=savedListItems.map(source=>{
+        const item=identifiedItem(source);
         const prior=imported.find(r=>r.list_id===activeSavedList.id&&r.saved_item_id===item.id);
         const stillPresent=!!(prior?.shopping_item_id&&shopping.some(x=>x.id===prior.shopping_item_id));
         const matches=current.filter(x=>sameProduct(x,item));

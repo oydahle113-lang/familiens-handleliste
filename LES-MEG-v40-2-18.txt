@@ -1,0 +1,7 @@
+Familieappen v40.2.18
+
+NYTT: Familie-delt produktregister i Supabase for manuelt godkjente produktvalg (alias, GTIN, pakning, bilde). Ved prissøk brukes godkjent produktnavn/GTIN for sammenligning av tilgjengelige butikkpriser. Ved import fra lagret liste kan registeret supplere manglende GTIN. Ulike GTIN byttes aldri automatisk. Priser og butikker forblir forslag inntil godkjenning.
+
+INSTALLASJON: Ta sikkerhetskopi av filer og database. Kjør 40-2-18-oppdater-database.sql i Supabase SQL Editor. Erstatt app.js og index.html i GitHub. Oppdater Safari.
+
+BEGRENSNING: Gamle lagrede lister får ikke automatisk permanente GTIN-endringer. Registeret fylles ved NYE godkjenninger. Søk bruker fortsatt Kassalapp-navn for å hente tilbud, deretter eksakt GTIN-filter; det er ikke et direkte GTIN API-søk. Priser kan mangle eller være utdaterte. Ikke testet mot aktiv Supabase.
