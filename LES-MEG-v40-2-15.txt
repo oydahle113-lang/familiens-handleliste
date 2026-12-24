@@ -1,0 +1,7 @@
+Familieappen v40.2.15
+
+NYTT: Knappen Gjør handlelisten klar søker produktforslag for alle ikke-kjøpte varer. Brukeren kan velge produkt, se GTIN, bilde, pris og butikk, godkjenne sikre GTIN-treff samlet eller valgte forslag enkeltvis. Uklare treff krever særskilt bekreftelse. Eksisterende prissammenligning beholdes.
+
+BEGRENSNINGER: Ikke automatisk læring av favoritter eller fullstendig historisk kjøpsmatching. Søk kan returnere ufullstendige priser. Ingen tilbudsgyldighet garanteres. Samlegodkjenning krever eksisterende GTIN på handlelistevaren.
+
+INSTALLASJON: Ta sikkerhetskopi. Erstatt app.js og index.html i GitHub. Ingen ny SQL. Test med 1-2 varer først. Ikke testet mot aktiv Supabase.
