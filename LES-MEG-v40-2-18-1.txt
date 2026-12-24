@@ -1,0 +1,7 @@
+Familieappen 40.2.18.1
+
+Rettet Kassalapp-treff ved registrering av ny vare: Viser GTIN, pakning og status på hvert produktkort. Knappen heter Bruk produkt, pris og butikk og krever bekreftelse. GTIN følger fortsatt med valgt produkt til registreringen. Ingen SQL-endringer fra 40.2.18.
+
+Ta sikkerhetskopi av app.js og index.html, erstatt begge i GitHub. Test med «potet mandel». Hvis GTIN mangler i kildedata vises dette, ikke et oppdiktet nummer.
+
+JavaScript syntakskontrollert, ikke testet mot aktiv Supabase.

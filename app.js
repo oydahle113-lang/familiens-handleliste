@@ -2034,8 +2034,18 @@
             prices[0].store
           : "Ingen lesbar butikkpris i dette treffet";
         row.append(detail);
+        const foundGtin=gtinDetails(item).gtin;
+        const approved=familyProducts.find(p=>p.gtin===foundGtin);
+        const identity=document.createElement('div');identity.className='muted';
+        identity.textContent='GTIN: '+(foundGtin||'ikke tilgjengelig')+' · Pakning: '+(size||'ikke oppgitt')+
+          ' · '+(!foundGtin?'🔴 Kan ikke bekreftes med GTIN':approved?'🟢 Tidligere godkjent GTIN':'🟡 Nytt GTIN, kontroller produktet');
+        row.append(identity);
         if (prices.length) {
-          const pick = btn("Bruk pris " + kr(prices[0].value), () => {
+          const pick = btn("✅ Bruk produkt, pris og butikk", () => {
+            const selectedCode=gtinDetails(item).gtin;
+            if(!confirm('Bruk dette produktet?\n\n'+name+'\nGTIN: '+(selectedCode||'mangler')+
+              '\nPakning: '+(size||'ukjent')+'\nPris: '+kr(prices[0].value)+' hos '+prices[0].store+
+              '\n\nKontroller at dette er riktig produkt og pakning.'))return;
             $("name").value = name;
             $("price").value = prices[0].value;
             // Behold GTIN fra nøyaktig produktet som ble valgt i første prissøk.
