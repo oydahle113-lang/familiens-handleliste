@@ -121,6 +121,66 @@
         " · Endringer oppdateres automatisk hvert 15. sekund.",
     );
   }
+    // v40.2.19: family-shared appearance. No shopping or pantry data changes.
+    let familyTheme=null;
+    function easterSunday(year){
+      const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4;
+      const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30;
+      const i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k+700)%7;
+      const m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+      return new Date(year,Math.floor(n/31)-1,n%31+1);
+    }
+    function seasonTheme(){
+      const now=new Date(),month=now.getMonth()+1,day=now.getDate();
+      const easter=easterSunday(now.getFullYear());
+      if(Math.abs((new Date(now.getFullYear(),now.getMonth(),day)-easter)/86400000)<=12)return 'easter';
+      if(month===12)return 'christmas';
+      if(month>=6&&month<=8)return 'summer';
+      if(month>=9&&month<=11)return 'autumn';
+      if(month<=2)return 'winter';
+      return 'easter';
+    }
+    async function applyFamilyTheme(){
+      const choice=familyTheme?.theme_mode||'standard';
+      const theme=choice==='auto'?seasonTheme():choice;
+      document.body.dataset.theme=theme;
+      const header=$('familyHeader');
+      const colors={standard:'#087b52',christmas:'#8e3035',easter:'#b17c17',summer:'#087e78',autumn:'#975b25',winter:'#416b9b',custom:'#087b52'};
+      header.style.backgroundColor=colors[theme]||colors.standard;
+      document.querySelectorAll('.primary,.tabs .active').forEach(el=>{el.style.backgroundColor=colors[theme]||colors.standard;el.style.borderColor=colors[theme]||colors.standard;});
+      let image=theme==='custom'?null:({christmas:'theme-christmas.png',easter:'theme-easter.png',summer:'theme-summer.png',autumn:'theme-autumn.png',winter:'theme-winter.png'})[theme];
+      if(theme==='custom'&&familyTheme?.image_path){try{image=await imageFor({image_path:familyTheme.image_path});}catch(e){console.warn('Toppbilde utilgjengelig',e);}}
+      header.style.backgroundImage=image?'url('+JSON.stringify(image)+')':'none';
+      const old=$('themeWelcome');if(old)old.remove();
+      const text=(familyTheme?.greeting||'').trim();
+      if(text){const label=document.createElement('div');label.id='themeWelcome';label.textContent=text;header.append(label);}
+    }
+    async function loadFamilyTheme(){
+      const res=await db.from('family_theme_settings').select('*').eq('family_id',family.id).maybeSingle();
+      if(res.error){console.warn('Temainnstillinger krever SQL for v40.2.19',res.error);$('themeFeedback').textContent='Kjør SQL-filen for v40.2.19 før du lagrer tema.';return;}
+      familyTheme=res.data||{theme_mode:'standard',greeting:'',image_path:null};
+      $('themeMode').value=familyTheme.theme_mode||'standard';
+      $('themeGreeting').value=familyTheme.greeting||'';
+      await applyFamilyTheme();
+    }
+    $('themeSave').addEventListener('click',()=>run(async()=>{
+      if(!family)return;
+      const mode=$('themeMode').value, file=$('themePhoto').files?.[0];
+      let path=null;
+      if(file)path=await uploadPhoto(file);
+      const data={family_id:family.id,theme_mode:mode,greeting:$('themeGreeting').value.trim(),image_path:path||familyTheme?.image_path||null,updated_at:new Date().toISOString()};
+      try{check(await db.from('family_theme_settings').upsert(data,{onConflict:'family_id'}));}
+      catch(e){if(path)await db.storage.from('family-images').remove([path]);throw e;}
+      familyTheme=data;$('themePhoto').value='';await applyFamilyTheme();
+      $('themeFeedback').textContent='✅ Utseendet er lagret for familien.';
+    }));
+    $('themeReset').addEventListener('click',()=>run(async()=>{
+      if(!family||!confirm('Tilbakestille familiens tema til standard?'))return;
+      const data={family_id:family.id,theme_mode:'standard',greeting:'',image_path:null,updated_at:new Date().toISOString()};
+      check(await db.from('family_theme_settings').upsert(data,{onConflict:'family_id'}));
+      familyTheme=data;$('themeMode').value='standard';$('themeGreeting').value='';await applyFamilyTheme();
+      $('themeFeedback').textContent='✅ Standardutseendet er tilbake. Tidligere opplastede bilder slettes ikke.';
+    }));
   async function refresh() {
     if (!family) return;
     const [s, p, o] = await Promise.all([

@@ -1,7 +1,8 @@
-Familieappen v40.2.18.2
-1. Ta sikkerhetskopi av app.js, index.html og Supabase.
-2. Kjør SQL i Supabase SQL Editor.
-3. Last opp app.js og index.html i GitHub og commit.
-4. Test med en vare med bekreftet GTIN: kjøpt -> legg på lager -> kjøp igjen -> prisforslag.
-Prissøk viser forslag; butikk og pris endres ikke automatisk.
-Eldre lagervarer uten GTIN må identifiseres manuelt én gang.
+Familieappen v40.2.19 - personlig utseende
+1. Ta sikkerhetskopi av app.js og index.html og Supabase.
+2. Kjor 40-2-19-oppdater-database.sql i Supabase SQL Editor.
+3. Last opp app.js, index.html og ALLE fem theme-*.png i samme GitHub-mappe som index.html.
+4. Commit og oppdater Safari. Velg 🎨 Tilpass utseende.
+5. Eget bilde lagres i eksisterende privat family-images-bucket (maks 4 MB), og deles via familien.
+Standardtema er beholdt. Automatisk paasketema gjelder rundt paaskedagen.
+Visual in this file was generated with Microsoft Copilot.
