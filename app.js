@@ -302,6 +302,7 @@
     ]);
     shopping = check(s);
     await loadFamilyProducts();
+    await loadStorePreferences();
     pantry = check(p);
     const locSelect = $("loc");
     [...new Set(pantry.map(x => x.location).filter(Boolean))].forEach(v => {
@@ -383,6 +384,34 @@
     // Forslag lagres ikke automatisk: bruker bekrefter riktig produkt og pakning.
 
     // Bruk samme produkt- og prisfelter som det fungerende prissøket i Legg til vare.
+    const availableStores=['Bunnpris','Coop Extra','Coop Obs','Coop Prix','Europris','Joker','KIWI','MENY','REMA 1000','SPAR'];
+    let activeStores=new Set(availableStores.map(x=>x.toLocaleLowerCase('nb-NO')));
+    const storeKey=v=>String(v||'').trim().toLocaleLowerCase('nb-NO');
+    const allowedStore=v=>activeStores.has(storeKey(v));
+    async function loadStorePreferences(){
+      const r=await db.from('family_store_preferences').select('enabled_stores').eq('family_id',family.id).maybeSingle();
+      if(r.error){console.warn('Butikkinnstillinger ikke tilgjengelig. Kjør SQL for 40.2.22.3.',r.error);return;}
+      if(r.data){activeStores=new Set((r.data.enabled_stores||[]).map(storeKey));}
+      renderStorePreferences();priceCache.clear();
+    }
+    function renderStorePreferences(){
+      const box=$('familyStores');if(!box)return;
+      box.replaceChildren();
+      for(const store of availableStores){
+        const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:9px;padding:6px 2px';
+        const input=document.createElement('input');input.type='checkbox';input.value=store;input.checked=allowedStore(store);input.style.width='auto';
+        label.append(input,document.createTextNode(store));box.append(label);
+      }
+    }
+    async function saveStorePreferences(){
+      const enabled=[...$('familyStores').querySelectorAll('input:checked')].map(x=>x.value);
+      if(!enabled.length){alert('Velg minst én butikk.');return;}
+      check(await db.from('family_store_preferences').upsert({family_id:family.id,enabled_stores:enabled,updated_at:new Date().toISOString()},{onConflict:'family_id'}));
+      activeStores=new Set(enabled.map(storeKey));priceCache.clear();lastPriceReport=null;
+      $('familyStoresStatus').textContent='✅ Lagret for familien. Nye prissøk bruker bare valgte butikker.';
+      render();
+    }
+    $('saveFamilyStores')?.addEventListener('click',()=>run(saveStorePreferences));
     const priceCache = new Map();
     function priceCandidates(item) {
       const product = item.product || item;
@@ -396,7 +425,7 @@
         String(v.name || v.store_name || v.chain || v.vendor || v.code || 'Butikk ikke oppgitt') : 'Butikk ikke oppgitt';
       return candidates.map(v => ({price:Number(v.price ?? v.current_price ?? v.amount),
         store:storeLabel(v.store || v.store_name || v.vendor || product.store)}))
-        .filter(v => Number.isFinite(v.price) && v.price >= 0)
+        .filter(v => Number.isFinite(v.price) && v.price >= 0 && allowedStore(v.store))
         .sort((a,b)=>a.price-b.price);
     }
     // Konservativ relevansvurdering. Treff som ikke er tydelige matches blir ikke anbefalt.
@@ -2112,11 +2141,16 @@
       }
       const payload = result.data || {};
       if (payload.error) throw Error(payload.error);
-      const raw = Array.isArray(payload.produkter)
+      const rawAll = Array.isArray(payload.produkter)
         ? payload.produkter
         : Array.isArray(payload.data)
           ? payload.data
           : [];
+      const raw=rawAll.map(entry=>{
+        const product=entry.product||entry;
+        const filtered=priceCandidates(entry);
+        return {...entry,product:{...product,prices:filtered,current_price:null,price:null}};
+      }).filter(entry=>priceCandidates(entry).length);
       box.replaceChildren();
       const heading = document.createElement("strong");
       heading.textContent = "Pristreff for " + vare;

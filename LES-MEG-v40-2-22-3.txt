@@ -1,0 +1,17 @@
+Familieappen v40.2.22.3 - Familiens butikker
+
+NYTT
+- Familiens butikker i fanen Tilbud, velg og lagre butikker i Supabase.
+- Kassalapp-prisforslag filtreres sentralt til godkjente butikker; Oda og ukjente butikker utelates.
+- Gjelder prissøk, samlet prissammenligning og tilbudsvakt via felles prisfunksjon.
+- Tidligere kjøp, historiske priser og manuelt valgte butikker overskrives ikke.
+- Tilbudsavis-lenkene beholdes som lenker, men er ikke automatisk filtrert.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av kode og Supabase-data.
+2. Kjør 40-2-22-3-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub, Commit changes.
+4. Åpne Tilbud > Familiens butikker, velg kjedene og lagre.
+5. Gjør et nytt prissøk og kontroller at Oda ikke anbefales.
+
+MERK: Standardlisten er et forslag, ikke en geografisk kontroll. Kassalapp kan ha manglende eller eldre priser. Butikknavn må samsvare med navnet fra datakilden.
