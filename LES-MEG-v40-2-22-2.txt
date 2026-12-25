@@ -1,0 +1,12 @@
+Familieappen v40.2.22.2
+
+Nytt: Klikkbart hjerte i aktiv handleliste for produkter med GTIN; familiedelt favorittstatus i family_products. Favorittikon vises også i lagrede listevarer når produktet kan gjenkjennes. Viser normalisert pakningsstørrelse (ml/l, g/kg) når størrelsen finnes i registrerte produktdata. Antall som skal kjøpes endres ikke. Eksisterende produktregister brukes for gjenkjenning.
+
+INSTALLER
+1. Ta sikkerhetskopi av kode og database.
+2. Kjør 40-2-22-2-oppdater-database.sql i Supabase SQL Editor.
+3. Erstatt app.js og index.html i GitHub og Commit changes.
+4. Temabilder er inkludert, men trenger ikke lastes opp igjen.
+
+BEGRENSNINGER
+Ingen automatisk utfylling av manglende pakningsstørrelse fra Kassalapp i denne deloppdateringen. Favorittstatus vises i aktiv og lagret handleliste, ikke ennå på alle lager- og tilbudskort. Automatisk overføring av pakningsdata mellom alle tabeller er ikke ferdigstilt. Prisoppslag er ikke endret.
