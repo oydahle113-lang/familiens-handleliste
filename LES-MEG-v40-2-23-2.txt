@@ -1,0 +1,9 @@
+Familieappen 40.2.23.2 - iPhone-skanner med ZXing
+
+Ta sikkerhetskopi av app.js og index.html. Last opp de to filene til GitHub og Commit changes.
+Åpne Safari på iPhone, Handle > Skann strekkode > Åpne kamera. Gi kameratilgang.
+
+Endret: ZXing skanner EAN via kamerabilde uten BarcodeDetector. Manuell GTIN er fortsatt tilgjengelig.
+Viktig: ZXing lastes fra jsDelivr ved nettverkstilgang. Kamera krever HTTPS og tillatelse.
+Produkt må allerede finnes i familiens data for å kunne legges til. Ingen ny SQL.
+Ingen prisoppslag i selve skanneren ennå. Ikke testet på fysisk iPhone eller aktiv Supabase.

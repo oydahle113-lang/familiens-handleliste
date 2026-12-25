@@ -2647,6 +2647,7 @@
   // v40.2.23.1: kamera-skanning og trygg manuell GTIN-reserve.
   let scannerStream=null, scannerTimer=null, scannerWorking=false;
   function scannerStop(){
+    if(typeof zxingControls!=='undefined' && zxingControls){try{zxingControls.stop();}catch(e){}zxingControls=null;}
     if(scannerTimer){clearTimeout(scannerTimer);scannerTimer=null;}
     if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null;}
     const video=$("scannerVideo");if(video){video.pause();video.srcObject=null;video.hidden=true;}
@@ -2679,25 +2680,22 @@
       }catch(e){box.textContent='Kunne ikke lagre: '+e.message;add.disabled=false;}
     });box.append(add);
   }
+  let zxingControls=null;
   async function scannerStart(){
     const box=$("scannerResult");box.textContent='Starter kamera ...';
-    if(!navigator.mediaDevices?.getUserMedia||!('BarcodeDetector' in window)){
-      box.textContent='Direkte skanning støttes ikke i denne nettleseren. Skriv inn EAN manuelt nedenfor.';return;
-    }
+    if(!navigator.mediaDevices?.getUserMedia){box.textContent='Kamera krever HTTPS og tillatelse i Safari. Bruk manuell GTIN hvis kameraet ikke er tilgjengelig.';return;}
     try{
-      const formats=await BarcodeDetector.getSupportedFormats();
-      const supported=['ean_13','ean_8'].filter(x=>formats.includes(x));
-      if(!supported.length)throw Error('EAN-skanning støttes ikke her');
-      scannerStop();scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-      const video=$("scannerVideo");video.hidden=false;video.srcObject=scannerStream;await video.play();
-      const detector=new BarcodeDetector({formats:supported});box.textContent='Hold strekkoden foran kameraet.';
-      async function tick(){
-        if(!scannerStream)return;
-        try{if(video.readyState>=2){const found=await detector.detect(video);if(found.length){const code=found[0].rawValue;if(scannerValid(code)){await scannerLookup(code);return;}}}}
-        catch(e){console.warn('Skanner:',e);}
-        if(scannerStream)scannerTimer=setTimeout(tick,220);
-      }tick();
-    }catch(e){scannerStop();box.textContent='Kamera kunne ikke startes: '+e.message+'. Skriv GTIN manuelt.';}
+      scannerStop();
+      if(!window.ZXing?.BrowserMultiFormatReader)throw Error('Skannerbiblioteket ble ikke lastet. Kontroller internettilkoblingen.');
+      const video=$("scannerVideo");video.hidden=false;
+      const reader=new ZXing.BrowserMultiFormatReader();
+      box.textContent='Hold strekkoden foran kameraet.';
+      zxingControls=await reader.decodeFromVideoDevice(undefined,video,(result,error,controls)=>{
+        if(result){const code=result.getText();if(scannerValid(code)){
+          scannerStop();scannerLookup(code);
+        }}
+      });
+    }catch(e){scannerStop();box.textContent='Kunne ikke starte skanner: '+e.message+'. Skriv GTIN manuelt.';}
   }
   $("scannerStart")?.addEventListener('click',scannerStart);
   $("scannerStop")?.addEventListener('click',scannerStop);
