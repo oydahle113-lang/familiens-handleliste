@@ -1,0 +1,11 @@
+Familieappen v40.2.23.1 - første testversjon av strekkodeskanner
+
+1. Ta sikkerhetskopi av eksisterende app.js og index.html.
+2. Last opp app.js og index.html til GitHub Pages og Commit changes.
+3. Åpne Handle > Skann strekkode.
+4. Skann en EAN-13/EAN-8 som allerede finnes i familiens produktregister, eller skriv GTIN manuelt.
+5. Kontroller produktnavn og godkjenn før innlegging.
+
+Ingen SQL kreves. Prisoppslag fra skanner, ukjente produkter og flere butikkprofiler kommer senere.
+Kamera bruker nettleserens BarcodeDetector og fungerer bare der dette er støttet; ellers manuell GTIN.
+Ingen kamerabilder lagres. Ikke testet mot aktiv Supabase eller på mobil.

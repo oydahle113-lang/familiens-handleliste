@@ -2643,4 +2643,66 @@
   // Last inn når familiens aktive data er oppdatert.
 
   init().catch(err);
+
+  // v40.2.23.1: kamera-skanning og trygg manuell GTIN-reserve.
+  let scannerStream=null, scannerTimer=null, scannerWorking=false;
+  function scannerStop(){
+    if(scannerTimer){clearTimeout(scannerTimer);scannerTimer=null;}
+    if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null;}
+    const video=$("scannerVideo");if(video){video.pause();video.srcObject=null;video.hidden=true;}
+  }
+  function scannerValid(code){
+    if(!/^(\d{8}|\d{13})$/.test(code))return false;
+    const a=code.split('').map(Number),checkDigit=a.pop();
+    return (10-(a.reverse().reduce((s,n,i)=>s+n*(i%2===0?3:1),0)%10))%10===checkDigit;
+  }
+  async function scannerLookup(code){
+    scannerStop();const box=$("scannerResult");box.replaceChildren();
+    code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
+    if(!scannerValid(code)){box.textContent="Ugyldig EAN-8/EAN-13. Kontroller sifrene.";return;}
+    if(!family||!user){box.textContent="Logg inn først.";return;}
+    const known=[...familyProducts,...shopping,...pantry].find(x=>String(x.gtin||x.product_ean||x.ean||'')===code);
+    if(!known){box.textContent="GTIN "+code+" er ikke registrert i familien. Opprett produktet via vanlig varesøk først. Ingen vare er lagt til.";return;}
+    const name=known.product_name||known.name||'';
+    if(!name){box.textContent="Produktnavn mangler. Registrer varen manuelt først.";return;}
+    const packageSize=known.package_size||'';
+    const title=document.createElement('p');title.textContent=name+(packageSize?' · '+packageSize:'')+' · GTIN '+code;box.append(title);
+    const existing=shopping.find(x=>String(x.gtin||x.product_ean||'')===code && !x.is_bought);
+    if(existing){const note=document.createElement('p');note.textContent='Varen finnes allerede på handlelisten ('+existing.quantity+' '+(existing.unit||'stk')+').';box.append(note);}
+    const add=btn(existing?'➕ Øk antall med 1':'🛒 Legg til handlelisten',async()=>{
+      if(!confirm((existing?'Øke antall':'Legge til')+' for '+name+'?'))return;
+      add.disabled=true;
+      try{
+        if(existing){check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+1}).eq('id',existing.id).eq('family_id',family.id));}
+        else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:packageSize||null,price_basis:'package',image_url:known.image_url||null,image_path:known.image_path||null,added_by:user.id}));
+        box.textContent='✅ Lagret i handlelisten. Du kan skanne neste vare.';await refresh();
+      }catch(e){box.textContent='Kunne ikke lagre: '+e.message;add.disabled=false;}
+    });box.append(add);
+  }
+  async function scannerStart(){
+    const box=$("scannerResult");box.textContent='Starter kamera ...';
+    if(!navigator.mediaDevices?.getUserMedia||!('BarcodeDetector' in window)){
+      box.textContent='Direkte skanning støttes ikke i denne nettleseren. Skriv inn EAN manuelt nedenfor.';return;
+    }
+    try{
+      const formats=await BarcodeDetector.getSupportedFormats();
+      const supported=['ean_13','ean_8'].filter(x=>formats.includes(x));
+      if(!supported.length)throw Error('EAN-skanning støttes ikke her');
+      scannerStop();scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      const video=$("scannerVideo");video.hidden=false;video.srcObject=scannerStream;await video.play();
+      const detector=new BarcodeDetector({formats:supported});box.textContent='Hold strekkoden foran kameraet.';
+      async function tick(){
+        if(!scannerStream)return;
+        try{if(video.readyState>=2){const found=await detector.detect(video);if(found.length){const code=found[0].rawValue;if(scannerValid(code)){await scannerLookup(code);return;}}}}
+        catch(e){console.warn('Skanner:',e);}
+        if(scannerStream)scannerTimer=setTimeout(tick,220);
+      }tick();
+    }catch(e){scannerStop();box.textContent='Kamera kunne ikke startes: '+e.message+'. Skriv GTIN manuelt.';}
+  }
+  $("scannerStart")?.addEventListener('click',scannerStart);
+  $("scannerStop")?.addEventListener('click',scannerStop);
+  $("scannerLookup")?.addEventListener('click',()=>scannerLookup());
+  $("scannerDetails")?.addEventListener('toggle',e=>{if(!e.target.open)scannerStop();});
+  window.addEventListener('pagehide',scannerStop);
+
 })();
