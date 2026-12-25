@@ -1526,8 +1526,14 @@
     if (storeSelect) {
       const chosen = storeSelect.value;
       storeSelect.replaceChildren(new Option("Alle butikker", ""));
-      [...new Set(shopping.map((x) => x.store).filter(Boolean))]
-        .sort()
+      // Always show common stores, plus any custom or previously used store.
+      const commonStores = ["Bunnpris", "Coop Extra", "Coop Obs", "Coop Prix", "Europris", "Joker", "KIWI", "MENY", "REMA 1000", "SPAR"];
+      const stores = new Map();
+      for (const name of [...commonStores, ...shopping.map((x) => x.store).filter(Boolean)]) {
+        const key = String(name).trim().toLocaleLowerCase('nb-NO');
+        if (key && !stores.has(key)) stores.set(key, String(name).trim());
+      }
+      [...stores.values()].sort((a,b) => a.localeCompare(b,'nb-NO'))
         .forEach((v) => storeSelect.add(new Option(v, v)));
       storeSelect.value = [...storeSelect.options].some(
         (o) => o.value === chosen,

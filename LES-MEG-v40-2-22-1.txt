@@ -1,0 +1,7 @@
+Familieappen 40.2.22.1 - butikkfilter
+
+Butikkfilteret viser nå faste valg: Bunnpris, Coop Extra, Coop Obs, Coop Prix, Europris, Joker, KIWI, MENY, REMA 1000 og SPAR, pluss andre butikker som allerede finnes på handlelistevarer.
+
+Filteret viser bare varer tilordnet valgt butikk; tomt resultat betyr ikke at butikken er utilgjengelig. Prissøk og butikkvalg på varer endres ikke.
+
+Installer: Ta sikkerhetskopi, erstatt app.js og index.html i GitHub, Commit changes, last siden på nytt. Temabilder er inkludert, men trenger ikke lastes opp igjen. Ingen ny SQL.
