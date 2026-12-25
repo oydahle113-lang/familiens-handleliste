@@ -2657,29 +2657,60 @@
     const a=code.split('').map(Number),checkDigit=a.pop();
     return (10-(a.reverse().reduce((s,n,i)=>s+n*(i%2===0?3:1),0)%10))%10===checkDigit;
   }
+    let scannerRequest=0;
   async function scannerLookup(code){
-    scannerStop();const box=$("scannerResult");box.replaceChildren();
-    code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
-    if(!scannerValid(code)){box.textContent="Ugyldig EAN-8/EAN-13. Kontroller sifrene.";return;}
-    if(!family||!user){box.textContent="Logg inn først.";return;}
-    const known=[...familyProducts,...shopping,...pantry].find(x=>String(x.gtin||x.product_ean||x.ean||'')===code);
-    if(!known){box.textContent="GTIN "+code+" er ikke registrert i familien. Opprett produktet via vanlig varesøk først. Ingen vare er lagt til.";return;}
-    const name=known.product_name||known.name||'';
-    if(!name){box.textContent="Produktnavn mangler. Registrer varen manuelt først.";return;}
-    const packageSize=known.package_size||'';
-    const title=document.createElement('p');title.textContent=name+(packageSize?' · '+packageSize:'')+' · GTIN '+code;box.append(title);
-    const existing=shopping.find(x=>String(x.gtin||x.product_ean||'')===code && !x.is_bought);
-    if(existing){const note=document.createElement('p');note.textContent='Varen finnes allerede på handlelisten ('+existing.quantity+' '+(existing.unit||'stk')+').';box.append(note);}
-    const add=btn(existing?'➕ Øk antall med 1':'🛒 Legg til handlelisten',async()=>{
-      if(!confirm((existing?'Øke antall':'Legge til')+' for '+name+'?'))return;
-      add.disabled=true;
+      scannerStop();const box=$("scannerResult");box.replaceChildren();
+      code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
+      if(!scannerValid(code)){box.textContent='Ugyldig EAN-8/EAN-13. Kontroller sifrene.';return;}
+      if(!family||!user){box.textContent='Logg inn først.';return;}
+      const request=++scannerRequest;
+      box.textContent='🔎 Identifiserer GTIN '+code+' og undersøker priser ...';
       try{
-        if(existing){check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+1}).eq('id',existing.id).eq('family_id',family.id));}
-        else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:packageSize||null,price_basis:'package',image_url:known.image_url||null,image_path:known.image_path||null,added_by:user.id}));
-        box.textContent='✅ Lagret i handlelisten. Du kan skanne neste vare.';await refresh();
-      }catch(e){box.textContent='Kunne ikke lagre: '+e.message;add.disabled=false;}
-    });box.append(add);
-  }
+        const known=[...familyProducts,...shopping,...pantry].find(x=>validGtin(x.gtin||x.product_ean||x.ean)===code);
+        let matches=[];
+        // Try direct GTIN through existing Edge Function. It may only support name searches.
+        const queries=[code];
+        if(known?.product_name||known?.name)queries.push(known.product_name||known.name);
+        let failure=null;
+        for(const query of queries){
+          try{
+            const session=await db.auth.getSession();if(!session.data?.session)throw Error('Logg inn på nytt.');
+            const response=await db.functions.invoke('kassalapp-priser',{body:{vare:query}});
+            if(response.error)throw Error(response.error.message||'Prissøk feilet');
+            if(response.data?.error)throw Error(String(response.data.error));
+            const entries=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
+            matches=entries.filter(entry=>gtinDetails(entry).gtin===code);
+            if(matches.length)break;
+          }catch(e){failure=e.message;}
+        }
+        if(request!==scannerRequest)return;
+        box.replaceChildren();
+        const source=matches[0]?.product||matches[0]||known;
+        if(!source){box.textContent='Ingen produkt med samme GTIN funnet. '+(failure?'Prissøk: '+failure:'Kassalapp-funksjonen kan mangle GTIN-oppslag.')+' Ingen produktidentitet blir gjettet.';return;}
+        const name=String(source.product_name||source.name||source.title||known?.product_name||known?.name||'Ukjent produkt');
+        const size=String(source.weight||source.size||source.package_size||known?.package_size||'');
+        const image=safeImage(typeof source.image==='string'?source.image:source.image?.url||source.image?.src||source.image_url||known?.image_url);
+        const title=document.createElement('strong');title.textContent=name+(size?' · '+size:'');box.append(title);
+        const identity=document.createElement('p');identity.className='muted';identity.textContent='GTIN '+code+' · '+(matches.length?'Bekreftet i Kassalapp-treff':'Kjent fra familiens register');box.append(identity);
+        if(image){const img=document.createElement('img');img.src=image;img.alt='Produktbilde';img.style.cssText='width:80px;height:80px;object-fit:contain';box.append(img);}
+        const observations=matches.flatMap(entry=>priceCandidates(entry)).filter(x=>allowedStore(x.store));
+        const stores=new Map();for(const x of observations){const k=storeKey(x.store);if(!stores.has(k)||x.price<stores.get(k).price)stores.set(k,x);}
+        const prices=[...stores.values()].sort((x,y)=>x.price-y.price);
+        const best=prices[0]||null;
+        const result=document.createElement('p');result.className='muted';
+        result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · hentet '+new Date().toLocaleString('nb-NO')+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker.';
+        box.append(result);
+        for(const offer of prices){const line=document.createElement('div');line.className='muted';line.textContent=offer.store+' · '+kr(offer.price)+(offer===best?' 🥇':' · '+kr(offer.price-best.price)+' dyrere');box.append(line);}
+        const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin||x.product_ean)===code);
+        const add=btn(existing?'➕ Øk antall med 1':'🛒 Legg til handlelisten',()=>run(async()=>{
+          if(!confirm((existing?'Øke antall på':'Legge til')+' '+name+'?'))return;
+          if(existing)check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+1}).eq('id',existing.id).eq('family_id',family.id));
+          else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:size||null,price_basis:'package',image_url:image||null,added_by:user.id}));
+          await refresh();msg('✅ '+name+' er lagt til handlelisten. Pris og butikk er ikke endret automatisk.');
+        }));box.append(add);
+        box.append(btn('📷 Skann neste vare',()=>{box.replaceChildren();$('scannerCode').value='';scannerStart();}));
+      }catch(e){if(request===scannerRequest)box.textContent='⚠️ Oppslag feilet: '+e.message;}
+    }
   let zxingControls=null;
   async function scannerStart(){
     const box=$("scannerResult");box.textContent='Starter kamera ...';

@@ -1,9 +1,4 @@
-Familieappen v40.2.20 - tilbudsvakt
-1. Ta sikkerhetskopi av app.js, index.html og Supabase.
-2. Kjør 40-2-20-oppdater-database.sql i Supabase SQL Editor.
-3. Last opp app.js, index.html og de fem theme-*.png i GitHub (samme mappe som index.html).
-4. Commit. Åpne appen på nytt i Safari. Velg 🔔 Følg tilbud på et varekort.
-5. Åpne fanen Tilbud, trykk Sjekk priser på fulgte varer.
-VIKTIG: Dette er prisovervåking når du trykker søk, IKKE bakgrunnsvarsler eller automatisk lesing av reklameaviser.
-GTIN kreves for sikker sammenligning. Kassalapp-priser er ikke bekreftede dagspriser eller dokumenterte kampanjer.
-Visual in this file was generated with Microsoft Copilot.
+Familieappen 40.2.23.3
+Automatisk GTIN-oppslag etter skanning og prissammenligning fra familiens aktive butikker. Viser bare treff med nøyaktig GTIN; pris lagres ikke uten godkjenning. Bruker eksisterende Supabase Edge Function kassalapp-priser. Dersom den ikke støtter GTIN-søk og varen ikke finnes i familiens register, kan oppslaget ikke identifisere varen. Ingen SQL-endringer.
+Ta sikkerhetskopi, erstatt app.js og index.html i GitHub, commit, åpne Safari på nytt. Test med kjent GTIN.
+Ikke testet mot aktiv Supabase eller iPhone.
