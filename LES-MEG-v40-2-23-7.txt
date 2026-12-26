@@ -1,0 +1,10 @@
+Familieappen 40.2.23.7 - prisrettelse i skanner
+
+1. Ta sikkerhetskopi av app.js og index.html.
+2. Erstatt begge filene i GitHub, Commit changes.
+3. Ikke endre Supabase Edge Function eller kjør SQL.
+4. Test GTIN 7622400646089 i Safari og kontroller prisvisning og Edge Function Logs.
+
+Skanneren forsøker først prisfeltene fra GTIN-bekreftede treff. Hvis de er tomme, brukes samme prisnormalisering som handlelisten, med eget navneoppslag og streng kontroll av identisk GTIN. Dette ekstra oppslaget skjer bare når priser mangler, og kan bruke mer av Kassalapp-kvoten. 429 gir pause. Ingen pris eller butikk lagres automatisk i handlelisten. Eksisterende kamera, produktgjenkjenning og lager beholdes.
+
+JavaScript-syntaks og ZIP er kontrollert, men ikke testet på fysisk iPhone eller mot live Kassalapp.

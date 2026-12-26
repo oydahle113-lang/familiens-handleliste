@@ -2716,12 +2716,26 @@
         const title=document.createElement('strong');title.textContent=name+(size?' · '+size:'');box.append(title);
         const identity=document.createElement('p');identity.className='muted';identity.textContent='GTIN '+code+' · '+(matches.length?'Bekreftet i Kassalapp-treff':'Kjent fra familiens register');box.append(identity);
         if(image){const img=document.createElement('img');img.src=image;img.alt='Produktbilde';img.style.cssText='width:80px;height:80px;object-fit:contain';box.append(img);}
-        const observations=matches.flatMap(entry=>priceCandidates(entry)).filter(x=>allowedStore(x.store));
+        let observations=matches.flatMap(entry=>priceCandidates(entry));
+        // The shopping-list price flow normalizes price-bearing product hits.
+        // Only reuse offers whose GTIN matches the scanned barcode exactly.
+        let priceNotice='';
+        if(!observations.length && matches.length && Date.now()>=scannerCooldownUntil){
+          try{
+            const suggestions=await fetchPriceSuggestions(name);
+            const exact=suggestions.filter(x=>x.gtin===code);
+            observations=exact.flatMap(x=>x.prices||[]).filter(x=>allowedStore(x.store));
+            if(!observations.length)priceNotice='Ingen GTIN-bekreftede priser i navnesøket.';
+          }catch(e){
+            priceNotice='Prissøk kunne ikke fullføres: '+String(e.message||e);
+            if(/429|for mange|begrenset/i.test(priceNotice))scannerCooldownUntil=Date.now()+120000;
+          }
+        }
         const stores=new Map();for(const x of observations){const k=storeKey(x.store);if(!stores.has(k)||x.price<stores.get(k).price)stores.set(k,x);}
         const prices=[...stores.values()].sort((x,y)=>x.price-y.price);
         const best=prices[0]||null;
         const result=document.createElement('p');result.className='muted';
-        result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · hentet '+new Date().toLocaleString('nb-NO')+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker.';
+        result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · hentet '+new Date().toLocaleString('nb-NO')+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker. '+priceNotice;
         box.append(result);
         for(const offer of prices){const line=document.createElement('div');line.className='muted';line.textContent=offer.store+' · '+kr(offer.price)+(offer===best?' 🥇':' · '+kr(offer.price-best.price)+' dyrere');box.append(line);}
         const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin||x.product_ean)===code);
