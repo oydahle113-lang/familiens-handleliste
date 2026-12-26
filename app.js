@@ -2013,9 +2013,9 @@
   }
   function updateQuickPreview(){
     const img=$("quickPhotoPreview");
-    if(quickPreviewUrl){URL.revokeObjectURL(quickPreviewUrl);quickPreviewUrl=null;}
+    if(quickPreviewUrl){window.URL.revokeObjectURL(quickPreviewUrl);quickPreviewUrl=null;}
     img.removeAttribute("src");img.hidden=true;
-    if(quickPhotoFile){quickPreviewUrl=URL.createObjectURL(quickPhotoFile);img.src=quickPreviewUrl;img.hidden=false;}
+    if(quickPhotoFile){quickPreviewUrl=window.URL.createObjectURL(quickPhotoFile);img.src=quickPreviewUrl;img.hidden=false;}
     else if(quickPhotoPath&&!quickPhotoRemoved)quickPhotoView(quickPhotoPath,img).catch(()=>{});
   }
   async function loadQuick() {
@@ -2374,7 +2374,7 @@
     }),
   );
   setInterval(() => {
-    if (family && !busy && !activePricePanel) refresh().catch(err);
+    if (family && !busy && !activePricePanel && !scannerWorking && !$('scannerDetails')?.open) refresh().catch(err);
   }, 15000);
   if ("serviceWorker" in navigator && location.protocol === "https:")
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
@@ -2658,35 +2658,40 @@
     return (10-(a.reverse().reduce((s,n,i)=>s+n*(i%2===0?3:1),0)%10))%10===checkDigit;
   }
     let scannerRequest=0;
-  async function scannerLookup(code){
+  async function scannerLookup(code, searchName=""){
       scannerStop();const box=$("scannerResult");box.replaceChildren();
       code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
       if(!scannerValid(code)){box.textContent='Ugyldig EAN-8/EAN-13. Kontroller sifrene.';return;}
       if(!family||!user){box.textContent='Logg inn først.';return;}
-      const request=++scannerRequest;
+      const request=++scannerRequest; scannerWorking=true;
       box.textContent='🔎 Identifiserer GTIN '+code+' og undersøker priser ...';
       try{
         const known=[...familyProducts,...shopping,...pantry].find(x=>validGtin(x.gtin||x.product_ean||x.ean)===code);
         let matches=[];
         // Try direct GTIN through existing Edge Function. It may only support name searches.
-        const queries=[code];
-        if(known?.product_name||known?.name)queries.push(known.product_name||known.name);
+        const queries=searchName?[searchName]:[code];
+        if(!searchName && (known?.product_name||known?.name))queries.push(known.product_name||known.name);
         let failure=null;
         for(const query of queries){
           try{
             const session=await db.auth.getSession();if(!session.data?.session)throw Error('Logg inn på nytt.');
-            const response=await db.functions.invoke('kassalapp-priser',{body:{vare:query}});
-            if(response.error)throw Error(response.error.message||'Prissøk feilet');
+            const response=await db.functions.invoke('kassalapp-priser',{body:{vare:query,gtin:code}});
+            if(response.error){let detail=response.error.message||'Prissøk feilet';try{const text=await response.error.context?.text();if(text){try{const parsed=JSON.parse(text);detail=parsed.error||parsed.message||text;}catch{detail=text;}}}catch{}throw Error(detail);}
             if(response.data?.error)throw Error(String(response.data.error));
             const entries=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
             matches=entries.filter(entry=>gtinDetails(entry).gtin===code);
             if(matches.length)break;
           }catch(e){failure=e.message;}
         }
-        if(request!==scannerRequest)return;
+        if(request!==scannerRequest)return; scannerWorking=false;
         box.replaceChildren();
         const source=matches[0]?.product||matches[0]||known;
-        if(!source){box.textContent='Ingen produkt med samme GTIN funnet. '+(failure?'Prissøk: '+failure:'Kassalapp-funksjonen kan mangle GTIN-oppslag.')+' Ingen produktidentitet blir gjettet.';return;}
+        if(!source){
+            const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Ingen identisk GTIN i søkeresultatet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
+            const input=document.createElement('input');input.placeholder='Skriv produktnavn, f.eks. Freia Selskaps Sjokolade';input.setAttribute('aria-label','Produktnavn for nytt søk');box.append(input);
+            box.append(btn('🔎 Søk med produktnavn',()=>scannerLookup(code,input.value.trim())));
+            return;
+          }
         const name=String(source.product_name||source.name||source.title||known?.product_name||known?.name||'Ukjent produkt');
         const size=String(source.weight||source.size||source.package_size||known?.package_size||'');
         const image=safeImage(typeof source.image==='string'?source.image:source.image?.url||source.image?.src||source.image_url||known?.image_url);
@@ -2709,7 +2714,7 @@
           await refresh();msg('✅ '+name+' er lagt til handlelisten. Pris og butikk er ikke endret automatisk.');
         }));box.append(add);
         box.append(btn('📷 Skann neste vare',()=>{box.replaceChildren();$('scannerCode').value='';scannerStart();}));
-      }catch(e){if(request===scannerRequest)box.textContent='⚠️ Oppslag feilet: '+e.message;}
+      }catch(e){scannerWorking=false;if(request===scannerRequest)box.textContent='⚠️ Oppslag feilet: '+e.message;}
     }
   let zxingControls=null;
   async function scannerStart(){
