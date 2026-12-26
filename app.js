@@ -2700,12 +2700,25 @@
             if(matches.length)break;
           }catch(e){failure=e.message; if(/429|for mange|begrenset/i.test(failure)){scannerCooldownUntil=Date.now()+120000;break;} }
         }
+        // Secondary lookup through the same normalized Kassalapp search as Handle.
+        // Only exact barcode matches may identify a new product.
+        if(!matches.length && !preferred && !failure && Date.now()>=scannerCooldownUntil){
+          try{
+            const suggestions=await fetchPriceSuggestions(code);
+            const exact=suggestions.filter(x=>x.gtin===code);
+            if(exact.length){
+              const hit=exact[0];
+              matches=[{name:hit.label,ean:code,weight:hit.size,image:hit.imageUrl,current_price:hit.best?.price,store:hit.best?.store}];
+              rememberScannerName(code,hit.label);
+            }
+          }catch(e){failure=String(e.message||e);if(/429|for mange|begrenset/i.test(failure))scannerCooldownUntil=Date.now()+120000;}
+        }
         if(request!==scannerRequest)return; scannerWorking=false;
         box.replaceChildren();
         const source=matches[0]?.product||matches[0]||known;
         if(matches.length && (searchName||preferred))rememberScannerName(code,String(matches[0]?.product?.name||matches[0]?.product_name||matches[0]?.name||preferred));
         if(!source){
-            const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Ingen identisk GTIN i søkeresultatet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
+            const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Kassalapp ga ingen sikker GTIN-match. Søk på varenavnet for å kontrollere treffet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
             const input=document.createElement('input');input.placeholder='Skriv produktnavn, f.eks. Freia Selskaps Sjokolade';input.setAttribute('aria-label','Produktnavn for nytt søk');box.append(input);
             box.append(btn('🔎 Søk med produktnavn',()=>scannerLookup(code,input.value.trim())));
             return;

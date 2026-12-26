@@ -1,0 +1,7 @@
+Familieappen 40.2.23.8
+
+Endret: Skanneren forsøker også samme normaliserte Kassalapp-søk som Handle når første GTIN-søk ikke gir treff. Kun eksakt GTIN godkjennes. Ukjente varer uten GTIN-treff trenger fortsatt manuelt navnesøk. Ekstra oppslag kan bruke API-kvote.
+
+Installer: Ta sikkerhetskopi, erstatt app.js og index.html i GitHub og commit. Ingen SQL eller Edge Function-endring.
+
+Test med en ny vare og kontroller at samme GTIN vises. Kontroller Supabase Logs for 429. Ikke testet mot aktiv Kassalapp.
