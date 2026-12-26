@@ -1,0 +1,10 @@
+Familieappen 40.2.23.6 - automatisk navnesøk ved kjent GTIN
+
+1. Ta sikkerhetskopi av app.js og index.html i GitHub.
+2. Erstatt KUN app.js og index.html i GitHub. Commit changes.
+3. Ikke endre Supabase Edge Function. Behold kassalapp-priser fra v40.2.23.5.
+4. Test i Safari med GTIN 7622400646089 (Freia Selskaps Sjokolade).
+
+Nytt: Når GTIN har kjent produktnavn fra familiens register eller tidligere bekreftet navnesøk på samme enhet, brukes navnet direkte i Kassalapp-søket. Freia-testproduktet er lagt inn som bekreftet eksempel. Treff godkjennes bare ved identisk GTIN. Ukjente produkter krever fortsatt manuell navneidentifikasjon. Bekreftede navn huskes i nettleserens localStorage, ikke på tvers av enheter. Beskyttelsen mot mange API-kall fra v40.2.23.5 beholdes. Ingen SQL.
+
+Status: JavaScript-syntaks og ZIP kontrollert; ikke live-testet på iPhone eller Kassalapp.

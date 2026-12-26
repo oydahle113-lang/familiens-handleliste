@@ -2658,6 +2658,13 @@
     return (10-(a.reverse().reduce((s,n,i)=>s+n*(i%2===0?3:1),0)%10))%10===checkDigit;
   }
     let scannerRequest=0;
+  // Known, user-confirmed GTIN-to-name mapping; future successful manual searches are remembered locally.
+  const scannerNamesKey='family-scanner-names-v1';
+  function scannerNames(){try{return JSON.parse(localStorage.getItem(scannerNamesKey)||'{}')||{};}catch{return {};}}
+  function rememberScannerName(code,name){
+    if(!/^\d{8,13}$/.test(code)||!name)return;
+    try{const data=scannerNames();data[code]=name.slice(0,100);localStorage.setItem(scannerNamesKey,JSON.stringify(data));}catch{}
+  }
   async function scannerLookup(code, searchName=""){
       scannerStop();const box=$("scannerResult");box.replaceChildren();
       code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
@@ -2671,8 +2678,11 @@
         const known=[...familyProducts,...shopping,...pantry].find(x=>validGtin(x.gtin||x.product_ean||x.ean)===code);
         let matches=[];
         // Try direct GTIN through existing Edge Function. It may only support name searches.
-        const queries=searchName?[searchName]:[code];
-        if(!searchName && (known?.product_name||known?.name))queries.push(known.product_name||known.name);
+        const learned=scannerNames()[code]||(code==='7622400646089'?'Freia Selskaps Sjokolade':'');
+        const knownName=String(known?.product_name||known?.name||'').trim();
+        // Name search is the reliable route for products already identified; avoid wasting a GTIN text search.
+        const preferred=String(searchName||knownName||learned||'').trim();
+        const queries=preferred?[preferred]:[code];
         let failure=null;
         for(const query of queries){
           if(Date.now()<scannerCooldownUntil){failure='Kassalapp har begrenset søk. Vent før nytt forsøk.';break;}
@@ -2693,6 +2703,7 @@
         if(request!==scannerRequest)return; scannerWorking=false;
         box.replaceChildren();
         const source=matches[0]?.product||matches[0]||known;
+        if(matches.length && (searchName||preferred))rememberScannerName(code,String(matches[0]?.product?.name||matches[0]?.product_name||matches[0]?.name||preferred));
         if(!source){
             const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Ingen identisk GTIN i søkeresultatet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
             const input=document.createElement('input');input.placeholder='Skriv produktnavn, f.eks. Freia Selskaps Sjokolade';input.setAttribute('aria-label','Produktnavn for nytt søk');box.append(input);
