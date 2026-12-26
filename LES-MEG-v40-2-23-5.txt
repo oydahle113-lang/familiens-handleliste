@@ -1,0 +1,9 @@
+Familieappen 40.2.23.5 - feilretting av gjentatte skannesøk
+
+1. Ta sikkerhetskopi av app.js, index.html og Edge Function-koden.
+2. GitHub: Erstatt app.js og index.html, commit begge.
+3. Supabase > Edge Functions > kassalapp-priser > Code: erstatt koden med innholdet fra kassalapp-priser-v40-2-23-5.ts, Deploy.
+4. Åpne appen på nytt i Safari. Test ett oppslag på GTIN 7622400646089 og sjekk Logs.
+
+Endringer: låser skanner ved første gyldige avlesning, blokkerer parallelle skannesøk, klient-cache 1-5 min, Edge Function-cache 1-5 min per varm instans, pause ved 429, ingen automatiske nye forsøk. Ingen SQL.
+OBS: Cache i Edge Function er per instans og ikke en global kvotebegrensning. GTIN-søk i Kassalapp kan fortsatt gi 0 treff. Ikke bekreftet mot live API.

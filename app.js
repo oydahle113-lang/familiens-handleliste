@@ -2663,6 +2663,8 @@
       code=String(code||$("scannerCode").value).trim();$("scannerCode").value=code;
       if(!scannerValid(code)){box.textContent='Ugyldig EAN-8/EAN-13. Kontroller sifrene.';return;}
       if(!family||!user){box.textContent='Logg inn først.';return;}
+      if(scannerWorking)return;
+      if(Date.now()<scannerCooldownUntil){box.textContent='Kassalapp har begrenset søk. Prøv igjen senere.';return;}
       const request=++scannerRequest; scannerWorking=true;
       box.textContent='🔎 Identifiserer GTIN '+code+' og undersøker priser ...';
       try{
@@ -2673,6 +2675,10 @@
         if(!searchName && (known?.product_name||known?.name))queries.push(known.product_name||known.name);
         let failure=null;
         for(const query of queries){
+          if(Date.now()<scannerCooldownUntil){failure='Kassalapp har begrenset søk. Vent før nytt forsøk.';break;}
+          const cacheKey=code+'|'+query.toLowerCase();
+          const cached=scannerCache.get(cacheKey);
+          if(cached && cached.until>Date.now()){matches=cached.matches;if(matches.length)break;continue;}
           try{
             const session=await db.auth.getSession();if(!session.data?.session)throw Error('Logg inn på nytt.');
             const response=await db.functions.invoke('kassalapp-priser',{body:{vare:query,gtin:code}});
@@ -2680,8 +2686,9 @@
             if(response.data?.error)throw Error(String(response.data.error));
             const entries=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
             matches=entries.filter(entry=>gtinDetails(entry).gtin===code);
+            scannerCache.set(cacheKey,{matches,until:Date.now()+(matches.length?300000:60000)});
             if(matches.length)break;
-          }catch(e){failure=e.message;}
+          }catch(e){failure=e.message; if(/429|for mange|begrenset/i.test(failure)){scannerCooldownUntil=Date.now()+120000;break;} }
         }
         if(request!==scannerRequest)return; scannerWorking=false;
         box.replaceChildren();
@@ -2716,19 +2723,21 @@
         box.append(btn('📷 Skann neste vare',()=>{box.replaceChildren();$('scannerCode').value='';scannerStart();}));
       }catch(e){scannerWorking=false;if(request===scannerRequest)box.textContent='⚠️ Oppslag feilet: '+e.message;}
     }
-  let zxingControls=null;
+  let zxingControls=null, scannerDecoded=false;
+  const scannerCache=new Map();
+  let scannerCooldownUntil=0;
   async function scannerStart(){
     const box=$("scannerResult");box.textContent='Starter kamera ...';
     if(!navigator.mediaDevices?.getUserMedia){box.textContent='Kamera krever HTTPS og tillatelse i Safari. Bruk manuell GTIN hvis kameraet ikke er tilgjengelig.';return;}
     try{
-      scannerStop();
+      scannerStop();scannerDecoded=false;
       if(!window.ZXing?.BrowserMultiFormatReader)throw Error('Skannerbiblioteket ble ikke lastet. Kontroller internettilkoblingen.');
       const video=$("scannerVideo");video.hidden=false;
       const reader=new ZXing.BrowserMultiFormatReader();
       box.textContent='Hold strekkoden foran kameraet.';
       zxingControls=await reader.decodeFromVideoDevice(undefined,video,(result,error,controls)=>{
-        if(result){const code=result.getText();if(scannerValid(code)){
-          scannerStop();scannerLookup(code);
+        if(result && !scannerDecoded && !scannerWorking){const code=result.getText();if(scannerValid(code)){
+          scannerDecoded=true;scannerStop();scannerLookup(code);
         }}
       });
     }catch(e){scannerStop();box.textContent='Kunne ikke starte skanner: '+e.message+'. Skriv GTIN manuelt.';}
