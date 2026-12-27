@@ -1,0 +1,9 @@
+Familieappen 40.2.24.3
+
+Endret: Skanneren viser ett valg «Legg til handlelisten», med butikk/pris-valg over knappen. Valgt pris og butikk lagres etter bekreftelse. Eksisterende vare får antall +1, og pris/butikk endres bare når en pris er valgt og bekreftet. Eksakt GTIN-priser fra skanneren mellomlagres i nettleseren i 5 minutter og kan brukes av Smart handletur.
+
+Installer: Ta sikkerhetskopi, erstatt app.js og index.html i GitHub, Commit changes, oppdater Safari. Ingen SQL eller Edge Function-endringer.
+
+Test: Skann Santa Maria Enchilada, velg butikk og pris, trykk Legg til handlelisten, bekreft og kontroller pris/butikk på varekortet. Deretter test Finn beste handletur. Prisene er observasjoner, ikke garanterte dagspriser.
+
+Kontroll: JavaScript-syntaks og ZIP-integritet, ikke live Supabase/iPhone-test.

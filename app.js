@@ -2785,34 +2785,38 @@ let activePricePanel = null;
         result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · hentet '+new Date().toLocaleString('nb-NO')+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker. '+priceNotice;
         box.append(result);
         for(const offer of prices){const line=document.createElement('div');line.className='muted';line.textContent=offer.store+' · '+kr(offer.price)+(offer===best?' 🥇':' · '+kr(offer.price-best.price)+' dyrere');box.append(line);}
-        const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin||x.product_ean)===code);
-        const add=btn(existing?'➕ Øk antall med 1':'🛒 Legg til handlelisten',()=>run(async()=>{
-          if(!confirm((existing?'Øke antall på':'Legge til')+' '+name+'?'))return;
-          if(existing)check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+1}).eq('id',existing.id).eq('family_id',family.id));
-          else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:size||null,price_basis:'package',image_url:image||null,added_by:user.id}));
-          await refresh();msg('✅ '+name+' er lagt til handlelisten. Pris og butikk er ikke endret automatisk.');
-        }));box.append(add);
-        // Explicit opt-in: scanner offers are observations, not guaranteed shelf prices.
-        if(prices.length){
-          const choice=document.createElement('select');choice.setAttribute('aria-label','Velg pris og butikk');
-          choice.style.cssText='max-width:100%;margin:8px 0';
-          prices.forEach((offer,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=offer.store+' · '+kr(offer.price);choice.append(opt);});
+          // v40.2.24.3: one scanner add flow, with optional confirmed store price.
+          // Cache exact-GTIN observations for the shopping-list price report.
+          if(prices.length && (matches.length || registered)){
+            const offer={label:name,size,gtin:code,prices:prices.map(v=>({price:v.price,store:v.store})),best:prices[0],matchScore:3,imageUrl:image};
+            chosenProductPrices.set(code,{time:Date.now(),offers:[offer]});
+          }
+          const choice=document.createElement('select');
+          choice.setAttribute('aria-label','Velg pris og butikk');
+          choice.style.cssText='width:100%;max-width:100%;margin:8px 0';
+          if(prices.length){
+            for(let i=0;i<prices.length;i++)choice.add(new Option(prices[i].store+' · '+kr(prices[i].price),String(i)));
+            choice.add(new Option('Uten pris og butikk','none'));
+          }else choice.add(new Option('Ingen bekreftet pris tilgjengelig','none'));
           box.append(choice);
-          box.append(btn('✅ Legg til med pris og butikk',()=>run(async()=>{
-            const selected=prices[Number(choice.value)];
-            if(!selected || !Number.isFinite(Number(selected.price)) || Number(selected.price)<0 || !selected.store)return msg('Ugyldig pris eller butikk.');
-            if(!matches.length && !validGtin(known?.gtin || known?.product_ean))return msg('Produktidentiteten er ikke bekreftet.');
-            const details=name+'\nGTIN: '+code+'\nPakning: '+(size||'Ikke oppgitt')+'\nButikk: '+selected.store+'\nRegistrert pris: '+kr(selected.price)+'\nPrisen er ikke garantert dagspris.';
-            if(!confirm('Legg til med valgt pris og butikk?\n\n'+details+(existing?'\n\nEksisterende vare får antall +1 og valgt pris/butikk erstatter tidligere valg.':'')))return;
-            const fields={price:Number(selected.price),store:selected.store,price_basis:'package'};
+          const add=btn('🛒 Legg til handlelisten',()=>run(async()=>{
+            const selected=choice.value==='none'?null:prices[Number(choice.value)];
+            if(selected && (!Number.isFinite(selected.price)||selected.price<0||!allowedStore(selected.store)))throw Error('Valgt pris eller butikk er ikke gyldig.');
+          const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin||x.product_ean)===code);
+            const detail='Produkt: '+name+'\nGTIN: '+code+'\nPakning: '+(size||'Ikke oppgitt')+'\n'+
+              (selected?'Valgt butikk: '+selected.store+'\nPris per pakke: '+kr(selected.price)+'\nPrisen er ikke garantert dagspris.':'Ingen pris eller butikk lagres.');
+            if(!confirm((existing?'Øke antall med 1 og oppdatere valgt pris/butikk?':'Legge varen til handlelisten?')+'\n\n'+detail))return;
+            const fields=selected?{price:selected.price,store:selected.store,price_basis:'package'}:{};
             if(existing){
-              check(await db.from('shopping_items').update({...fields,quantity:Number(existing.quantity)+1}).eq('id',existing.id).eq('family_id',family.id));
+              check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+1,...fields}).eq('id',existing.id).eq('family_id',family.id));
             }else{
-              check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:size||null,image_url:image||null,added_by:user.id,...fields}));
+              check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:1,unit:'stk',gtin:code,package_size:size||null,price_basis:'package',image_url:image||null,added_by:user.id,...fields}));
             }
-            await refresh();msg('✅ '+name+' er lagt til med '+kr(selected.price)+' hos '+selected.store+'.');
-          })));
-        }
+            await refresh();
+            // refresh clears priceCache, but the exact GTIN offer remains in chosenProductPrices.
+            msg('✅ '+name+' lagt til handlelisten'+(selected?' med '+kr(selected.price)+' hos '+selected.store:' uten pris')+'.');
+          }));
+          box.append(add);
         box.append(btn('📷 Skann neste vare',()=>{box.replaceChildren();$('scannerCode').value='';scannerStart();}));
       }catch(e){scannerWorking=false;if(request===scannerRequest)box.textContent='⚠️ Oppslag feilet: '+e.message;}
     }
