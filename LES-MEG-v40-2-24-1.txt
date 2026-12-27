@@ -1,0 +1,7 @@
+Familieappen 40.2.24.1
+
+Ny knapp i strekkodeskanneren: Legg til med pris og butikk. Velg butikk/pris fra listen og bekreft. Eksisterende knapp uten pris er beholdt. Hvis varen allerede ligger på handlelisten, oppdateres antall og valgt pris/butikk bare etter bekreftelse. Prisene er historiske observasjoner, ikke garanterte dagspriser.
+
+Installasjon: Ta sikkerhetskopi. Erstatt app.js og index.html i GitHub Pages, og Commit changes. Ingen SQL eller Supabase Edge Function-endringer. Test først med én vare.
+
+Kontrollert: JavaScript-syntaks og ZIP-integritet. Ikke testet mot aktiv Supabase/Kassalapp eller iPhone.
