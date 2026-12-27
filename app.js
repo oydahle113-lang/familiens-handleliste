@@ -2692,7 +2692,7 @@
         const knownName=String(registered?.product_name||registered?.name||'').trim();
         // Name search is the reliable route for products already identified; avoid wasting a GTIN text search.
         const preferred=String(searchName||knownName||learned||'').trim();
-        const queries=Date.now()<scannerCooldownUntil?[]:(preferred?[preferred]:[code]);
+        const queries=Date.now()<scannerCooldownUntil?[]:(preferred?[code,preferred]:[code]);
         let failure=null;
         for(const query of queries){
           if(Date.now()<scannerCooldownUntil){failure='Kassalapp har begrenset søk. Vent før nytt forsøk.';break;}

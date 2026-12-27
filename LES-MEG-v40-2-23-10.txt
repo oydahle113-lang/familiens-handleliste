@@ -1,0 +1,12 @@
+Familieappen 40.2.23.10 - direkte EAN-oppslag
+
+1. Ta sikkerhetskopi av eksisterende app.js, index.html og Edge Function.
+2. GitHub: erstatt app.js og index.html, commit begge.
+3. Supabase > Edge Functions > kassalapp-priser > Code: lim inn hele innholdet fra kassalapp-priser-v40-2-23-10.ts, og Deploy updates.
+4. Ingen SQL-endringer. Ikke legg TypeScript-filen i GitHub.
+5. Test ukjent GTIN 7622300248987 og kjent 7622400646089. Se at navn, bilde, GTIN og priser er riktige.
+6. Se Supabase Logs: ikke mange gjentatte POST-kall eller HTTP 429.
+
+Endringer: Numeriske søk bruker GET /api/v1/products/ean/{ean}. EAN-svarets data.products normaliseres, og HTTP 404 gir tomt treff i stedet for 502. Vanlige navnesok beholdes. En skanning gir kontrollert oppslag, og manuelt navnesok er reserve.
+
+Status: JavaScript-syntaks og ZIP testet lokalt, ikke testet med din API-nokkel eller iPhone.
