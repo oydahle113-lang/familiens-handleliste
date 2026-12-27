@@ -1,0 +1,9 @@
+Familieappen 40.2.24.4
+
+Smart handletur bruker samme foretrukne produktnavn som Finn pris og gjenbruker eksakte GTIN-treff fra enkeltvaresøk (nettleserminne i opptil 5 minutter). Butikkpriser vises selv når mengde ikke kan beregnes, men summer beregnes bare for sikre enheter. I detaljene for hver vare kan du velge butikk og godkjenne pris. Ingen automatisk endring av butikk.
+
+Installer: Ta sikkerhetskopi og erstatt app.js/index.html i GitHub. Commit changes og oppdater Safari. Ingen SQL eller Edge Function-endringer.
+
+Test: Pepsi Max GTIN 7044610876290: Finn pris på varen, deretter Finn beste handletur. Åpne Pepsi Max-linjen, se butikker og velg pris. Kontroller at varekortet oppdateres. Test også en vare med kg eller liter som mengdeenhet.
+
+Kontrollert: JavaScript-syntaks og ZIP-integritet. Ikke live-testet mot Supabase/Kassalapp.

@@ -630,7 +630,11 @@
             const rows=shopping.filter(x=>!x.purchased&&!x.transferred);
             if(!rows.length){progress.textContent='Ingen varer som gjenstår.';return;}
             const byName=new Map();
-            for(const x of rows){const identity=identifiedItem(x),key=norm(identity.name);if(!byName.has(key))byName.set(key,identity.name);}
+            for(const x of rows){
+              const identity=identifiedItem(x),key=norm(identity.name);
+              let preferred=null;try{preferred=JSON.parse(localStorage.getItem('familieapp-approved-products-v1-'+family.id)||'{}')[norm(x.name)];}catch(e){}
+              if(!byName.has(key))byName.set(key,registeredProduct(x)?.product_name||preferred?.label||identity.name);
+            }
             const looked=new Map();let i=0;
             for(const [key,name] of byName){
               progress.textContent='Søker '+(++i)+' av '+byName.size+' produktnavn ...';
@@ -647,8 +651,8 @@
                 const key=storeKey(v.store),prev=stores.get(key);
                 if(!prev||v.price<prev.price)stores.set(key,{...v,product:o});
               }
-              const offers=[...stores.values()].filter(v=>safeLineCost(x,v.price)!==null).sort((a,b)=>a.price-b.price);
-              return {item:x,identity,stores,offers,best:offers[0]||null,error:found?.error||null};
+              const offers=[...stores.values()].sort((a,b)=>a.price-b.price);
+              return {item:x,identity,stores,offers,best:offers.find(v=>safeLineCost(x,v.price)!=null)||null,error:found?.error||null};
             });
             lastPriceReport={date,report:report.map(r=>({...r,cost:r.best?safeLineCost(r.item,r.best.price):null}))};render();
             progress.textContent='Hentet '+date.toLocaleString('nb-NO')+' · '+report.length+' varelinjer. Registrerte priser, ikke garanterte dagspriser.';
@@ -688,8 +692,28 @@
                 const line=document.createElement('details');line.className='row price-summary-row';
                 const summary=document.createElement('summary');
                 const selected=plan.chosen.find(z=>z.r===r)?.v;
-                summary.textContent=(selected?'🟢 ':'🔴 ')+r.item.name+' · '+r.item.quantity+' '+r.item.unit+' · '+(selected?money(safeLineCost(r.item,selected.price))+' hos '+selected.store:'Pris mangler');line.append(summary);
-                const text=document.createElement('p');text.className='muted';text.textContent=r.error?'Prissøk feilet: '+r.error:!validGtin(r.identity.gtin)?'GTIN mangler. Ingen automatisk produktbytte.':r.offers.length?r.offers.map(v=>v.store+' '+money(v.price)+'/pakke').join(' · '):'Ingen sikker GTIN- og pakningsmatch eller ukjent mengdeberegning.';line.append(text);details.append(line);
+                summary.textContent=(selected?'🟢 ':r.offers.length?'🟡 ':'🔴 ')+r.item.name+' · '+r.item.quantity+' '+r.item.unit+' · '+(selected?money(safeLineCost(r.item,selected.price))+' hos '+selected.store:r.offers.length?'Butikkpriser funnet, kontroller mengde':'Pris mangler');line.append(summary);
+                const text=document.createElement('p');text.className='muted';
+                  text.textContent=r.offers.length
+                    ?'GTIN '+r.identity.gtin+' · '+r.offers.map(v=>v.store+' '+money(v.price)+'/pakke').join(' · ')+
+                      (r.best?'':' · ⚠️ Kontroller pakning/mengde før totalsum')
+                    :r.error?'Prissøk feilet: '+r.error:!validGtin(r.identity.gtin)?'GTIN mangler. Ingen automatisk produktbytte.':'Ingen butikkpris med samme GTIN og kompatibel pakning.';
+                  line.append(text);
+                  if(r.offers.length){
+                    const select=document.createElement('select');select.setAttribute('aria-label','Velg butikk for '+r.item.name);
+                    r.offers.forEach((v,i)=>select.add(new Option(v.store+' · '+money(v.price)+'/pakke',String(i))));
+                    line.append(select);
+                    line.append(btn('✅ Bruk valgt pris og butikk',()=>run(async()=>{
+                      const offer=r.offers[Number(select.value)];
+                      const current=shopping.find(y=>String(y.id)===String(r.item.id));
+                      if(!current||!offer||!compatiblePrice(identifiedItem(current),offer.product))throw Error('Produkt eller prisforslag er ikke lenger gyldig.');
+                      if(safeLineCost(current,offer.price)===null){msg('Kontroller mengdeenheten før pris lagres.');return;}
+                      if(!confirm('Lagre '+money(offer.price)+' hos '+offer.store+' for '+current.name+'?\nGTIN: '+current.gtin+'\nPakning: '+(offer.product.size||current.package_size||'ukjent')+'\nPrisene er ikke garanterte dagspriser.'))return;
+                      check(await db.from('shopping_items').update({price:offer.price,store:offer.store,price_basis:'package'}).eq('id',current.id).eq('family_id',family.id));
+                      await refresh();msg('✅ Pris og butikk lagret for '+current.name+'.');
+                    })));
+                  }
+                  details.append(line);
               }
             }
             mode.addEventListener('change',draw);draw();
@@ -720,6 +744,12 @@ let activePricePanel = null;
         content.append(note);
         if(preferred){const hint=document.createElement('p');hint.className='notice';hint.textContent='❤️ Tidligere godkjent på denne enheten: '+preferred.label+' (GTIN '+(preferred.gtin||'ukjent')+'). Kontroller før du velger.';content.append(hint);}
         if(!items.length){content.append(document.createTextNode('Ingen registrerte priser tilgjengelig for søket.'));return;}
+        // 40.2.24.4: remember exact-GTIN offers found by the individual search.
+        const exactIdentity=validGtin(x.gtin);
+        if(exactIdentity){
+          const exactOffers=items.filter(i=>compatiblePrice(x,i));
+          if(exactOffers.length)chosenProductPrices.set(exactIdentity,{time:Date.now(),offers:exactOffers});
+        }
         const matched=items.filter(i=>i.matchScore>=2 && (!x.gtin || i.gtin===x.gtin));
         const warning=document.createElement('p');warning.className='muted';
         warning.textContent='Prisforslag er ikke bekreftede varer. Kontroller merke, mengde og om beløpet gjelder pakke eller kg/liter.';
