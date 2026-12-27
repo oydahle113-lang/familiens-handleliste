@@ -413,6 +413,8 @@
     }
     $('saveFamilyStores')?.addEventListener('click',()=>run(saveStorePreferences));
     const priceCache = new Map();
+    const chosenProductPrices=new Map();
+    function rememberedOffers(x){const code=validGtin(x.gtin);const saved=chosenProductPrices.get(code);return saved&&Date.now()-saved.time<300000?saved.offers.filter(o=>compatiblePrice(x,o)):[];}
     function priceCandidates(item) {
       const product = item.product || item;
       const candidates = Array.isArray(product.prices) ? [...product.prices] :
@@ -632,13 +634,13 @@
             const looked=new Map();let i=0;
             for(const [key,name] of byName){
               progress.textContent='Søker '+(++i)+' av '+byName.size+' produktnavn ...';
-              try{looked.set(key,{offers:await fetchPriceSuggestions(name)});}
+              try{const related=rows.filter(x=>norm(identifiedItem(x).name)===key);const saved=related.flatMap(x=>rememberedOffers(identifiedItem(x)));looked.set(key,{offers:saved.length&&related.every(x=>rememberedOffers(identifiedItem(x)).length)?saved:[...saved,...await fetchPriceSuggestions(name)]});}
               catch(e){looked.set(key,{error:e.message||String(e)});}
             }
             const date=new Date();
             const report=rows.map(x=>{
               const identity=identifiedItem(x),found=looked.get(norm(identity.name));
-              const exact=(found?.offers||[]).filter(o=>compatiblePrice(identity,o));
+              const exact=[...rememberedOffers(identity),...(found?.offers||[]).filter(o=>compatiblePrice(identity,o))];
               const stores=new Map();
               for(const o of exact)for(const v of o.prices||[]){
                 if(!v.store||!allowedStore(v.store)||!Number.isFinite(v.price)||v.price<0)continue;
@@ -2308,10 +2310,12 @@ let activePricePanel = null;
             const selectedGtin = gtinDetails(item).gtin;
             selectedProduct = {name, image_url: safeImage(imageValue), ean: selectedGtin,
               gtin: selectedGtin, package_size: size || name};
+            if(selectedGtin){const observed=prices.filter(v=>allowedStore(v.store)).map(v=>({price:v.value,store:v.store}));if(observed.length)chosenProductPrices.set(selectedGtin,{time:Date.now(),offers:[{label:name,size,gtin:selectedGtin,prices:observed,best:observed[0],matchScore:3}]});}
             const allowed = Array.from($("store").options).find(
               (o) => norm(o.value) === norm(prices[0].store),
             );
             if (allowed) $("store").value = allowed.value;
+            else if(allowedStore(prices[0].store)){$("store").add(new Option(prices[0].store,prices[0].store));$("store").value=prices[0].store;}
             showBestOffer();
             box.hidden = true;
           });

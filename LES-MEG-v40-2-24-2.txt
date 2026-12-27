@@ -1,0 +1,1 @@
+40.2.24.2: Gjenbruker valgte Kassalapp-priser i Smart handletur i fem minutter per GTIN, og sikrer at valgt butikk kan brukes ved innlegging. Ingen SQL eller Edge Function-endringer. Ta backup og erstatt app.js og index.html i GitHub. Ikke live-testet.
