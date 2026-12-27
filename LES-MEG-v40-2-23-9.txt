@@ -1,0 +1,1 @@
+40.2.23.9: Skanneren gjør et eksakt GTIN-oppslag i shopping_items dersom produktet ikke finnes i innlastet handleliste. Produktnavn kan vises selv ved Kassalapp-feil. Prissøk er separat og kan fortsatt mangle data. Ingen SQL eller Edge Function-endring. Ta backup og erstatt app.js/index.html i GitHub. Test 7622300248987. Ikke testet mot aktiv Supabase.

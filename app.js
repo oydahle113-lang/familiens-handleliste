@@ -204,7 +204,7 @@
         const identity={...x,gtin:validGtin(x.gtin)||validGtin(known?.gtin),package_size:x.package_size||known?.package_size};
         const row={family_id:family.id,watch_key:watchKey(identity),product_name:identity.name,
           gtin:validGtin(identity.gtin)||null,package_size:identity.package_size||null,
-          image_path:x.image_path||null,image_url:x.image_url||known?.image_url||null,
+          image_path:x.image_path||null,image_url:x.image_url||registered?.image_url||null,
           target_price:limit,updated_at:new Date().toISOString()};
         check(await db.from('family_offer_watch').upsert(row,{onConflict:'family_id,watch_key'}));
       }
@@ -2671,18 +2671,28 @@
       if(!scannerValid(code)){box.textContent='Ugyldig EAN-8/EAN-13. Kontroller sifrene.';return;}
       if(!family||!user){box.textContent='Logg inn først.';return;}
       if(scannerWorking)return;
-      if(Date.now()<scannerCooldownUntil){box.textContent='Kassalapp har begrenset søk. Prøv igjen senere.';return;}
+      // A locally registered product can be identified even during API cooldown.
+
       const request=++scannerRequest; scannerWorking=true;
       box.textContent='🔎 Identifiserer GTIN '+code+' og undersøker priser ...';
       try{
         const known=[...familyProducts,...shopping,...pantry].find(x=>validGtin(x.gtin||x.product_ean||x.ean)===code);
+        // Query the shared shopping table by exact GTIN, not only the in-memory list.
+        // The latter may be stale or filtered to active items.
+        let registered=known||null;
+        if(!registered){
+          try{
+            const lookup=await db.from('shopping_items').select('*').eq('family_id',family.id).eq('gtin',code).limit(1);
+            if(!lookup.error && lookup.data?.length)registered=lookup.data[0];
+          }catch(e){console.warn('Scanner shopping lookup:',e);}
+        }
         let matches=[];
         // Try direct GTIN through existing Edge Function. It may only support name searches.
         const learned=scannerNames()[code]||(code==='7622400646089'?'Freia Selskaps Sjokolade':'');
-        const knownName=String(known?.product_name||known?.name||'').trim();
+        const knownName=String(registered?.product_name||registered?.name||'').trim();
         // Name search is the reliable route for products already identified; avoid wasting a GTIN text search.
         const preferred=String(searchName||knownName||learned||'').trim();
-        const queries=preferred?[preferred]:[code];
+        const queries=Date.now()<scannerCooldownUntil?[]:(preferred?[preferred]:[code]);
         let failure=null;
         for(const query of queries){
           if(Date.now()<scannerCooldownUntil){failure='Kassalapp har begrenset søk. Vent før nytt forsøk.';break;}
@@ -2715,7 +2725,7 @@
         }
         if(request!==scannerRequest)return; scannerWorking=false;
         box.replaceChildren();
-        const source=matches[0]?.product||matches[0]||known;
+        const source=matches[0]?.product||matches[0]||registered;
         if(matches.length && (searchName||preferred))rememberScannerName(code,String(matches[0]?.product?.name||matches[0]?.product_name||matches[0]?.name||preferred));
         if(!source){
             const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Kassalapp ga ingen sikker GTIN-match. Søk på varenavnet for å kontrollere treffet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
@@ -2723,9 +2733,9 @@
             box.append(btn('🔎 Søk med produktnavn',()=>scannerLookup(code,input.value.trim())));
             return;
           }
-        const name=String(source.product_name||source.name||source.title||known?.product_name||known?.name||'Ukjent produkt');
-        const size=String(source.weight||source.size||source.package_size||known?.package_size||'');
-        const image=safeImage(typeof source.image==='string'?source.image:source.image?.url||source.image?.src||source.image_url||known?.image_url);
+        const name=String(source.product_name||source.name||source.title||registered?.product_name||registered?.name||'Ukjent produkt');
+        const size=String(source.weight||source.size||source.package_size||registered?.package_size||'');
+        const image=safeImage(typeof source.image==='string'?source.image:source.image?.url||source.image?.src||source.image_url||registered?.image_url);
         const title=document.createElement('strong');title.textContent=name+(size?' · '+size:'');box.append(title);
         const identity=document.createElement('p');identity.className='muted';identity.textContent='GTIN '+code+' · '+(matches.length?'Bekreftet i Kassalapp-treff':'Kjent fra familiens register');box.append(identity);
         if(image){const img=document.createElement('img');img.src=image;img.alt='Produktbilde';img.style.cssText='width:80px;height:80px;object-fit:contain';box.append(img);}
