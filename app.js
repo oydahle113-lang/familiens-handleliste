@@ -2351,10 +2351,19 @@ let activePricePanel = null;
           });
           row.append(pick);
         }
+          if(count>=5)row.hidden=true;
         box.append(row);
         count++;
-      }
-      if (!count) box.append(document.createTextNode("Ingen treff."));
+        }
+        if(count>5){
+        let visible=5;
+        const showMore=btn('Vis 5 flere produkter ('+count+' treff)',()=>{
+          visible=Math.min(count,visible+5);
+          [...box.querySelectorAll('.row')].forEach((r,i)=>r.hidden=i>=visible);
+          showMore.hidden=visible>=count;
+        });box.append(showMore);
+        }
+        if (!count) box.append(document.createTextNode("Ingen treff."));
     } catch (e) {
       box.textContent =
         "Prissøk feilet: " +
@@ -2456,7 +2465,25 @@ let activePricePanel = null;
       <p class="muted">Ved overføring får du velge hva som skal skje med varer som allerede finnes.</p>
     </div></div>`;
   const shopSection=$('shop');
-  shopSection.insertBefore(savedUI,shopSection.firstElementChild?.nextSibling||null);
+    // Shopping list is the primary surface. Existing controls keep their IDs and handlers.
+    const hero=$('shopListHero'),listCard=$('shopListCard'),scannerCard=$('scannerCard');
+    const addCard=$('name').closest('.card');
+    const tools=document.createElement('details');tools.id='shopTools';tools.className='card';
+    const toolsSummary=document.createElement('summary');toolsSummary.textContent='➕ Legg til · 📷 Skann · 🔎 Søk · 📋 Lagrede lister';tools.append(toolsSummary);
+    shopSection.insertBefore(hero,shopSection.firstElementChild);
+    hero.after(listCard);
+    listCard.after(tools);
+    tools.append(addCard,scannerCard);
+    // Keep all search results behind the tool panel and return to the list after a choice.
+    function returnToShopping(){
+      $('livePriceResult').hidden=true;
+      tools.open=false;
+      hero.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    const manualTools=document.createElement('div');manualTools.className='actions';
+    manualTools.append(btn('🛒 Til handlelisten',returnToShopping));tools.append(manualTools);
+
+  tools.append(savedUI);
   function savedStatus(t){msg(t);}
   async function loadSavedLists(){
     if(!family)return;
@@ -2785,6 +2812,34 @@ let activePricePanel = null;
             const note=document.createElement('p');note.textContent='Ingen bekreftet produkt for GTIN '+code+'. '+(failure?'Prissøk: '+failure:'Kassalapp ga ingen sikker GTIN-match. Søk på varenavnet for å kontrollere treffet.')+' Du kan søke på produktnavn uten å endre strekkoden.';box.append(note);
             const input=document.createElement('input');input.placeholder='Skriv produktnavn, f.eks. Freia Selskaps Sjokolade';input.setAttribute('aria-label','Produktnavn for nytt søk');box.append(input);
             box.append(btn('🔎 Søk med produktnavn',()=>scannerLookup(code,input.value.trim())));
+              const manual=document.createElement('details');manual.className='card';
+              const manualSummary=document.createElement('summary');manualSummary.textContent='➕ Registrer varen manuelt';manual.append(manualSummary);
+              const productName=document.createElement('input');productName.placeholder='Produktnavn';productName.maxLength=120;
+              const sizeInput=document.createElement('input');sizeInput.placeholder='Pakning, f.eks. 400 g';sizeInput.maxLength=80;
+              const photoInput=document.createElement('input');photoInput.type='file';photoInput.accept='image/jpeg,image/png,image/webp';
+              const photoLabel=document.createElement('label');photoLabel.textContent='Produktbilde (valgfritt)';
+              manual.append(productName,sizeInput,photoLabel,photoInput);
+              manual.append(btn('💾 Lagre og legg til handlelisten',()=>run(async()=>{
+                const label=productName.value.trim(),size=sizeInput.value.trim();
+                if(!label||label.length>120)throw Error('Skriv et produktnavn.');
+                if(!confirm('Registrere '+label+' med GTIN '+code+'? Kontroller at strekkoden tilhører varen.'))return;
+                const alias=norm(label);
+                const prior=familyProducts.find(x=>x.alias_key===alias);
+                if(prior&&prior.gtin!==code)throw Error('Dette produktnavnet er allerede knyttet til et annet GTIN. Velg et mer presist navn.');
+                const photo=photoInput.files?.[0];let imagePath=null;
+                if(photo)imagePath=await uploadPhoto(photo);
+                try{
+                  check(await db.from('family_products').upsert({family_id:family.id,alias_key:alias,gtin:code,product_name:label,package_size:size||null,image_url:null,updated_at:new Date().toISOString()},{onConflict:'family_id,alias_key'}));
+                  const existing=shopping.find(x=>!x.purchased&&validGtin(x.gtin)===code);
+                  if(existing){if(imagePath)check(await db.from('shopping_items').update({image_path:imagePath}).eq('id',existing.id).eq('family_id',family.id));}
+                  else check(await db.from('shopping_items').insert({family_id:family.id,name:label,quantity:1,unit:'stk',gtin:code,package_size:size||null,image_path:imagePath,added_by:user.id}));
+                }catch(e){if(imagePath)await db.storage.from('family-images').remove([imagePath]);throw e;}
+                rememberScannerName(code,label);await refresh();
+                box.textContent='✅ '+label+' registrert. Neste skanning gjenkjenner GTIN fra familiens register. Pris og butikk kan legges til senere.';
+                tools.open=false;hero.scrollIntoView({behavior:'smooth',block:'start'});
+              })));
+              box.append(manual);
+
             return;
           }
         const name=String(source.product_name||source.name||source.title||registered?.product_name||registered?.name||'Ukjent produkt');
@@ -2845,6 +2900,7 @@ let activePricePanel = null;
             await refresh();
             // refresh clears priceCache, but the exact GTIN offer remains in chosenProductPrices.
             msg('✅ '+name+' lagt til handlelisten'+(selected?' med '+kr(selected.price)+' hos '+selected.store:' uten pris')+'.');
+              tools.open=false;hero.scrollIntoView({behavior:'smooth',block:'start'});
           }));
           box.append(add);
         box.append(btn('📷 Skann neste vare',()=>{box.replaceChildren();$('scannerCode').value='';scannerStart();}));

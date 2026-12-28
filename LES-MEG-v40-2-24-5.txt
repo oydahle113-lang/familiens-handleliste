@@ -1,0 +1,9 @@
+Familieappen 40.2.24.5
+
+NYTT: Handlelisten er hovedvisningen øverst med tydelig totalsum og kompakte varekort. Søk, skanning, manuell innlegging og lagrede lister er samlet i et sammenleggbart verktøypanel. Kassalapp viser fem treff om gangen med Vis flere. Etter innlegging går appen tilbake til handlelisten. Ukjente GTIN kan registreres manuelt med navn, størrelse og valgfritt bilde; produktnavn/GTIN lagres i eksisterende family_products og varen i shopping_items. Bildet lagres i privat family-images og knyttes til handlelistevaren. Butikkgruppering og én-butikk-visning fra 40.2.24.4 er beholdt. Ingen endringer i SQL eller Edge Function dersom family_products og family-images allerede er satt opp.
+
+INSTALLASJON: Ta backup. Erstatt app.js og index.html i GitHub og Commit changes. Oppdater Safari.
+
+TEST: Åpne Handle (listen først), åpne verktøy, søk etter Tomater Hakkede, vis fem og deretter fem flere, velg produkt, legg til, sjekk at handlelisten kommer tilbake. Skann GTIN 7340191170407, prøv manuell registrering dersom Kassalapp ikke finner varen. Kontroller GTIN ved ny skanning. Test butikkgruppering og én butikk.
+
+KONTROLL: JS-syntaks og ZIP-integritet. Ikke live-testet mot din Supabase eller iPhone. Merk: familiebilde er lagret på handlelistevaren, ikke i family_products; nytt bilde ved senere skanning kan kreve ny bildeoverføring.
