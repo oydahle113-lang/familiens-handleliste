@@ -1,0 +1,6 @@
+Familieappen 40.2.24.10 - målrettet potetsøk
+
+Erstatt app.js og index.html i GitHub. Ingen SQL- eller Edge Function-endringer.
+Hvis første søk på potet ikke finner rå poteter, prøver appen sekvensielt inntil tre tilleggssøk (poteter 2 kg, Asterix, mandelpoteter). Resultatene dedupliseres på GTIN, bare relevante rå poteter tas inn, og familiens butikkfilter gjelder. Bruker eksisterende 5-minutters cache. Stopper tilleggssøk ved feil, inkludert 429.
+Bearbeidede varer ligger under sammenleggbar Andre Kassalapp-treff. Fem relevante treff vises først.
+Merk: Ytterligere søk kan belaste Kassalapp. Treff og priser er ikke garantert. Ikke testet mot aktiv Supabase.

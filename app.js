@@ -2254,11 +2254,34 @@ let activePricePanel = null;
       }
       const payload = result.data || {};
       if (payload.error) throw Error(payload.error);
-      const rawAll = Array.isArray(payload.produkter)
+      let rawAll = Array.isArray(payload.produkter)
         ? payload.produkter
         : Array.isArray(payload.data)
           ? payload.data
           : [];
+      // v40.2.24.10: targeted searches only when initial potato results lack raw potatoes.
+      let extraStatus='';
+      if(produceQuery(vare)==='potet' && !rawAll.some(e=>rawPotato(String((e.product||e).name||(e.product||e).product_name||'')))){
+        const terms=['poteter 2 kg','Asterix','mandelpoteter'];
+        const merged=[...rawAll];
+        const seen=new Set(rawAll.map(e=>gtinDetails(e).gtin||norm((e.product||e).name||'')));
+        let added=0;
+        for(const term of terms){
+          try{
+            const hits=await fetchPriceSuggestions(term); // shared five-minute cache, store filter and 429 handling
+            for(const hit of hits){
+              if(!rawPotato(hit.label)||!hit.prices?.length)continue;
+              const key=hit.gtin||norm(hit.label);
+              if(seen.has(key))continue;
+              seen.add(key);added++;
+              merged.push({product:{name:hit.label,weight:hit.size,brand:hit.brand,ean:hit.gtin,image:hit.imageUrl,prices:hit.prices}});
+            }
+          }catch(e){extraStatus='Utvidet søk stoppet: '+(e.message||String(e));break;}
+          if(added>=5)break;
+        }
+        rawAll=merged;
+        if(!extraStatus)extraStatus='Utvidet råvaresøk: '+added+' nye potetprodukter funnet.';
+      }
       const raw=rawAll.map(entry=>{
         const product=entry.product||entry;
         const filtered=priceCandidates(entry);
@@ -2280,6 +2303,7 @@ let activePricePanel = null;
       intro.textContent =
         "Velg riktig merke og pakningsstørrelse. Ulike produkter kan ikke sammenlignes direkte. Prisene er fra Kassalapp og kan avvike i butikk.";
       box.append(intro);
+      if(extraStatus){const n=document.createElement('p');n.className='muted';n.textContent=extraStatus;box.append(n);}
       let count = 0;
       const ordered=[...raw].sort((a,b)=>{
         const pa=a.product||a,pb=b.product||b;
@@ -2346,6 +2370,9 @@ let activePricePanel = null;
         }
         box.append(panel);
       }
+      const otherResults=document.createElement('details');otherResults.className='card';
+      const otherSummary=document.createElement('summary');otherSummary.textContent='🔎 Andre Kassalapp-treff (bearbeidede varer)';otherResults.append(otherSummary);
+      let otherCount=0;
       for (const item of ordered.slice(0, 30)) {
         const product = item.product || item;
         const name = String(
@@ -2526,11 +2553,11 @@ let activePricePanel = null;
             }
           row.append(pick);
         }
-          if(count>=5)row.hidden=true;
-        box.append(row);
-        count++;
+          if(freshMode && produceRank(vare,product)<=0){otherResults.append(row);otherCount++;}
+          else {if(count>=5)row.hidden=true;box.append(row);count++;}
         }
-        if(count>5){
+          if(otherCount){otherSummary.textContent='🔎 Andre Kassalapp-treff ('+otherCount+')';box.append(otherResults);}
+          if(count>5){
         let visible=5;
         const showMore=btn('Vis 5 flere produkter ('+count+' treff)',()=>{
           visible=Math.min(count,visible+5);
