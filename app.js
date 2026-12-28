@@ -2293,6 +2293,43 @@ let activePricePanel = null;
         summary.textContent='🥬 Råvarer først: '+fresh+' mulige ferske varer blant '+ordered.length+' pristreff. Bearbeidede varer vises etterpå. Kontroller vare og pakning.';
         box.append(summary);
       }
+      // Smart varealternativ: separate GTINs are suggestions, never exact matches.
+      if(freshMode==='potet'){
+        const choices=ordered.map(entry=>{
+          const product=entry.product||entry;
+          const name=String(product.name||product.product_name||product.title||'');
+          const size=String(product.weight||product.size||product.package_size||'');
+          const prices=priceCandidates(entry);
+          const m=packMeasure({label:name,size});
+          const kg=m&&m.unit==='kg'?m.amount:m&&m.unit==='g'?m.amount/1000:null;
+          const best=prices[0];
+          const unitPrice=kg&&kg>0&&best?best.price/kg:null;
+          return {entry,name,size,kg,best,unitPrice};
+        }).filter(v=>produceRank('potet',{label:v.name})>0&&Number.isFinite(v.unitPrice)&&v.unitPrice>0);
+        const unique=[...new Map(choices.map(v=>[v.name+'|'+v.size+'|'+v.best.store,v])).values()];
+        unique.sort((a,b)=>a.unitPrice-b.unitPrice);
+        const panel=document.createElement('details');panel.className='card';
+        const summary=document.createElement('summary');summary.textContent='💚 Smart varealternativ: sammenlign poteter per kg ('+unique.length+')';panel.append(summary);
+        const warning=document.createElement('p');warning.className='muted';warning.textContent='Forslag til vanlige middagspoteter med ulike GTIN. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
+        if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen poteter med både sikker pakningsvekt og pris i disse treffene.';panel.append(msg);}
+        const reference=unique[0];
+        unique.slice(0,10).forEach((v,i)=>{
+          const row=document.createElement('div');row.className='row';
+          const title=document.createElement('strong');title.textContent=(i===0?'🏆 Rimeligst per kg: ':'')+v.name;row.append(title);
+          const info=document.createElement('div');info.className='muted';
+          info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+kr(v.unitPrice)+'/kg · '+v.best.store;row.append(info);
+          if(i>0){const difference=document.createElement('div');difference.className='muted';difference.textContent='Forskjell mot rimeligste: '+kr(v.unitPrice-reference.unitPrice)+' mer per kg';row.append(difference);}
+          const b=btn('Velg dette alternativet',()=>{
+            const target=[...box.querySelectorAll('[data-potato-choice]')].find(x=>x.dataset.potatoChoice===String(i));
+            if(target){target.click();return;}
+            const targetName=v.name;
+            const found=[...box.querySelectorAll('strong')].find(x=>x.textContent.startsWith(targetName));
+            found?.scrollIntoView({behavior:'smooth',block:'center'});
+            alert('Finn produktet i prislisten nedenfor og bekreft GTIN, pakning og butikk. Ingen vare er byttet automatisk.');
+          });row.append(b);panel.append(row);
+        });
+        box.append(panel);
+      }
       for (const item of ordered.slice(0, 30)) {
         const product = item.product || item;
         const name = String(

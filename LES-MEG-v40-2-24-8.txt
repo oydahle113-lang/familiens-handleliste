@@ -1,0 +1,5 @@
+Familieappen 40.2.24.8 - Smart varealternativ for poteter
+
+Søk etter potet i Kassalapp fra Legg til vare. Åpne Smart varealternativ for å sammenligne potetprodukter med kjent pakningsvekt og butikkpris, sortert etter kr/kg. Ulike GTIN vises som alternativer, ikke identiske varer. Ingen automatisk produktbytte. Varer uten sikker vekt utelates. Kontroller at produktet passer til retten og at butikk/pris er riktig.
+
+Installer: Ta backup, erstatt app.js og index.html i GitHub og commit. Ingen SQL- eller Edge Function-endringer. Test i Safari med potet-søk. JavaScript-syntaks og ZIP er kontrollert, men ikke live testet.
