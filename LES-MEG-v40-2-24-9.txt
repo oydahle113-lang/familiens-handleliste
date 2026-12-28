@@ -1,0 +1,6 @@
+Familieappen 40.2.24.9 - Smart varealternativ 2.0
+
+Erstatt app.js og index.html i GitHub etter sikkerhetskopi. Ingen SQL eller Edge Function endringer.
+Potetsammenligning bruker strengere råvarefilter og utelukker barnemat, smoothies, søtpotet og ferdigretter. Viser fem alternativer om gangen. Familiens butikkfilter beholdes.
+Alle ordinære Kassalapp-treff kan fortsatt vises. Klassifisering er konservativ og kan utelate enkelte ekte potetprodukter; ingen garanti for full dekning.
+Kontroll: søk potet og bekreft at Nestle barnemat og LilleGo smoothie ikke er i Smart varealternativ. Priser er observasjoner, ikke garanterte dagspriser. Ikke live-testet.

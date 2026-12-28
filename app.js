@@ -476,10 +476,18 @@
       const n=norm(q).replace(/[^a-zæøå ]/g,' ').trim();
       return Object.keys(freshRoots).find(k=>n===k||n===k+'er'||(k==='potet'&&['poteter','poteter fersk'].includes(n)))||null;
     }
+    // 40.2.24.9: conservative, explicit raw-potato classifier.
+    function rawPotato(label){
+      const n=norm(label).replace(/[^a-zæøå0-9]+/g,' ').trim();
+      const blocked=/\b(søtpotet(?:er)?|smoothie|barnemat|baby|nestle|nestlé|lillego|kylling|kjøttboller|fløtepotet(?:er)?|potetbåter|potetmos|potetgull|chips|pommes|frites|grateng|gryte|suppe|salat|puré|pure|stappe|mos|krydder|pulver|ferdig|snacks|fries|røsti|rosti|potetkake|potetlefse|potetchips|potetmel|potetgrateng|stekt|kokte|bakt|bakte|grillet|med|m\/|miks|mix|middag)\b/;
+      if(blocked.test(n))return false;
+      return /\b(potet|poteter|mandelpotet|mandelpoteter|asterix|amandine|nypotet|nypoteter|kokefast|kokefaste|melne poteter|beatepotet|folvapotet|pimpernelpotet|kerrs pink)\b/.test(n);
+    }
     function produceRank(query,item){
       const key=produceQuery(query);
       if(!key)return 0;
       const label=norm(item.label||item.name||item.product_name||'');
+      if(key==='potet' && !rawPotato(label))return -30;
       const words=freshRoots[key];
       const isRoot=words.some(w=>label.includes(w));
       if(!isRoot)return -50;
@@ -2305,16 +2313,16 @@ let activePricePanel = null;
           const best=prices[0];
           const unitPrice=kg&&kg>0&&best?best.price/kg:null;
           return {entry,name,size,kg,best,unitPrice};
-        }).filter(v=>produceRank('potet',{label:v.name})>0&&Number.isFinite(v.unitPrice)&&v.unitPrice>0);
+        }).filter(v=>rawPotato(v.name)&&Number.isFinite(v.unitPrice)&&v.unitPrice>0);
         const unique=[...new Map(choices.map(v=>[v.name+'|'+v.size+'|'+v.best.store,v])).values()];
         unique.sort((a,b)=>a.unitPrice-b.unitPrice);
         const panel=document.createElement('details');panel.className='card';
         const summary=document.createElement('summary');summary.textContent='💚 Smart varealternativ: sammenlign poteter per kg ('+unique.length+')';panel.append(summary);
-        const warning=document.createElement('p');warning.className='muted';warning.textContent='Forslag til vanlige middagspoteter med ulike GTIN. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
-        if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen poteter med både sikker pakningsvekt og pris i disse treffene.';panel.append(msg);}
+        const warning=document.createElement('p');warning.className='muted';warning.textContent='Kun mulige rå poteter, ikke barnemat eller ferdigretter. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
+        if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen sammenlignbare rå poteter med oppgitt pakningsvekt og pris i disse treffene. Prøv et mer spesifikt søk eller legg til manuelt.';panel.append(msg);}
         const reference=unique[0];
-        unique.slice(0,10).forEach((v,i)=>{
-          const row=document.createElement('div');row.className='row';
+        unique.forEach((v,i)=>{
+          const row=document.createElement('div');row.className='row';row.hidden=i>=5;
           const title=document.createElement('strong');title.textContent=(i===0?'🏆 Rimeligst per kg: ':'')+v.name;row.append(title);
           const info=document.createElement('div');info.className='muted';
           info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+kr(v.unitPrice)+'/kg · '+v.best.store;row.append(info);
@@ -2328,6 +2336,14 @@ let activePricePanel = null;
             alert('Finn produktet i prislisten nedenfor og bekreft GTIN, pakning og butikk. Ingen vare er byttet automatisk.');
           });row.append(b);panel.append(row);
         });
+        if(unique.length>5){
+          let shown=5;
+          const more=btn('Vis 5 flere alternativer',()=>{
+            shown=Math.min(unique.length,shown+5);
+            [...panel.querySelectorAll('.row')].forEach((r,i)=>r.hidden=i>=shown);
+            more.hidden=shown>=unique.length;
+          });panel.append(more);
+        }
         box.append(panel);
       }
       for (const item of ordered.slice(0, 30)) {
