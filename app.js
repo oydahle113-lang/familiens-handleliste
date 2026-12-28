@@ -2259,28 +2259,42 @@ let activePricePanel = null;
         : Array.isArray(payload.data)
           ? payload.data
           : [];
-      // v40.2.24.10: targeted searches only when initial potato results lack raw potatoes.
+      // v40.2.24.11: reuse EXACTLY the working direct product search path.
       let extraStatus='';
+      let searchDetails=[];
       if(produceQuery(vare)==='potet' && !rawAll.some(e=>rawPotato(String((e.product||e).name||(e.product||e).product_name||'')))){
-        const terms=['poteter 2 kg','Asterix','mandelpoteter'];
+        const terms=['Asterix','mandelpoteter','poteter 2 kg'];
         const merged=[...rawAll];
         const seen=new Set(rawAll.map(e=>gtinDetails(e).gtin||norm((e.product||e).name||'')));
         let added=0;
         for(const term of terms){
           try{
-            const hits=await fetchPriceSuggestions(term); // shared five-minute cache, store filter and 429 handling
-            for(const hit of hits){
-              if(!rawPotato(hit.label)||!hit.prices?.length)continue;
-              const key=hit.gtin||norm(hit.label);
-              if(seen.has(key))continue;
-              seen.add(key);added++;
-              merged.push({product:{name:hit.label,weight:hit.size,brand:hit.brand,ean:hit.gtin,image:hit.imageUrl,prices:hit.prices}});
+            const response=await db.functions.invoke('kassalapp-priser',{body:{vare:term}});
+            if(response.error){
+              let message=response.error.message||'Ukjent feil';
+              try{if(response.error.context){const j=await response.error.context.json();message=j.error||j.message||message;}}catch(e){}
+              throw Error(message);
             }
+            if(response.data?.error)throw Error(String(response.data.error));
+            const found=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
+            let rawCount=0,withoutStore=0,withoutPrice=0;
+            for(const entry of found){
+              const product=entry.product||entry;
+              const label=String(product.name||product.product_name||product.title||'');
+              if(!rawPotato(label))continue;
+              rawCount++;
+              const prices=priceCandidates(entry);
+              if(!prices.length){withoutPrice++;continue;}
+              const key=gtinDetails(entry).gtin||norm(label);
+              if(seen.has(key))continue;
+              seen.add(key);merged.push(entry);added++;
+            }
+            searchDetails.push(term+': '+found.length+' treff, '+rawCount+' mulige rå poteter, '+withoutPrice+' uten pris i valgte butikker');
+            if(added>=5)break;
           }catch(e){extraStatus='Utvidet søk stoppet: '+(e.message||String(e));break;}
-          if(added>=5)break;
         }
         rawAll=merged;
-        if(!extraStatus)extraStatus='Utvidet råvaresøk: '+added+' nye potetprodukter funnet.';
+        extraStatus=(extraStatus?extraStatus+'. ':'')+'Utvidet søk: '+added+' nye potetprodukter. '+searchDetails.join(' · ');
       }
       const raw=rawAll.map(entry=>{
         const product=entry.product||entry;
@@ -2337,20 +2351,20 @@ let activePricePanel = null;
           const best=prices[0];
           const unitPrice=kg&&kg>0&&best?best.price/kg:null;
           return {entry,name,size,kg,best,unitPrice};
-        }).filter(v=>rawPotato(v.name)&&Number.isFinite(v.unitPrice)&&v.unitPrice>0);
+        }).filter(v=>rawPotato(v.name)&&v.best&&Number.isFinite(v.best.price)&&v.best.price>0);
         const unique=[...new Map(choices.map(v=>[v.name+'|'+v.size+'|'+v.best.store,v])).values()];
-        unique.sort((a,b)=>a.unitPrice-b.unitPrice);
+        unique.sort((a,b)=>(Number.isFinite(a.unitPrice)?0:1)-(Number.isFinite(b.unitPrice)?0:1) || (a.unitPrice??Infinity)-(b.unitPrice??Infinity));
         const panel=document.createElement('details');panel.className='card';
-        const summary=document.createElement('summary');summary.textContent='💚 Smart varealternativ: sammenlign poteter per kg ('+unique.length+')';panel.append(summary);
+        const summary=document.createElement('summary');summary.textContent='💚 Smart varealternativ: poteter og kilopris ('+unique.length+')';panel.append(summary);
         const warning=document.createElement('p');warning.className='muted';warning.textContent='Kun mulige rå poteter, ikke barnemat eller ferdigretter. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
-        if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen sammenlignbare rå poteter med oppgitt pakningsvekt og pris i disse treffene. Prøv et mer spesifikt søk eller legg til manuelt.';panel.append(msg);}
+        if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen rå poteter med pris fra valgte butikker i treffene. Se status for tilleggssøk over.';panel.append(msg);}
         const reference=unique[0];
         unique.forEach((v,i)=>{
           const row=document.createElement('div');row.className='row';row.hidden=i>=5;
-          const title=document.createElement('strong');title.textContent=(i===0?'🏆 Rimeligst per kg: ':'')+v.name;row.append(title);
+          const title=document.createElement('strong');title.textContent=(i===0&&Number.isFinite(v.unitPrice)?'🏆 Rimeligst per kg: ':'')+v.name;row.append(title);
           const info=document.createElement('div');info.className='muted';
-          info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+kr(v.unitPrice)+'/kg · '+v.best.store;row.append(info);
-          if(i>0){const difference=document.createElement('div');difference.className='muted';difference.textContent='Forskjell mot rimeligste: '+kr(v.unitPrice-reference.unitPrice)+' mer per kg';row.append(difference);}
+          info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+(Number.isFinite(v.unitPrice)?kr(v.unitPrice)+'/kg':'Kilopris ukjent')+' · '+v.best.store;row.append(info);
+          if(i>0&&Number.isFinite(v.unitPrice)&&Number.isFinite(reference.unitPrice)){const difference=document.createElement('div');difference.className='muted';difference.textContent='Forskjell mot rimeligste: '+kr(v.unitPrice-reference.unitPrice)+' mer per kg';row.append(difference);}
           const b=btn('Velg dette alternativet',()=>{
             const target=[...box.querySelectorAll('[data-potato-choice]')].find(x=>x.dataset.potatoChoice===String(i));
             if(target){target.click();return;}

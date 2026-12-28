@@ -1,0 +1,5 @@
+Familieappen 40.2.24.11
+
+Målrettet rettelse for potetsøk. Tilleggssøk bruker nå samme direkte Supabase Edge Function-kall som manuelt Kassalapp-søk, ikke den separate prissammenligningsfunksjonen. Viser diagnostikk for treff, råvarer og priser som filtreres ut. Stopper ved feil/429. Høyst tre sekvensielle tilleggssøk når hovedsøket mangler rå poteter.
+Rå poteter med butikkpris, men uten sikker pakningsvekt, vises med «Kilopris ukjent» i stedet for å forsvinne. De rangeres etter poteter med sammenlignbar kilopris. Ikke automatisk produktbytte.
+Installer: sikkerhetskopier, erstatt app.js og index.html i GitHub, commit, oppdater Safari. Ingen SQL/Edge Function-endringer. Ikke testet mot aktiv Kassalapp/Supabase.
