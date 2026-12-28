@@ -1,0 +1,11 @@
+Familieappen 40.2.24.7 - Smartere søk etter basisvarer
+
+For søkene agurk, paprika, potet/poteter, brokkoli, løk, gulrot og tomat rangeres mulige ferske råvarer først. Produkter med navn som dressing, saus, chips, potetsalat, krydder, sylteagurk og ferdigretter rangeres lenger ned. Mandelpotet, nypotet og Amandine blir også prioritert ved søk etter potet. Det vises en forklarende indikator. Fem treff vises først, deretter Vis flere. Vanlig produktsøk og skanner, GTIN-bekreftelse, pakke-/enhetspris og Smart handletur beholdes. Ingen produkter byttes automatisk.
+
+Begrensning: Dette sorterer kun produktene som Kassalapp faktisk returnerer. Dersom fersk paprika/agurk ikke finnes i API-resultatet, kan ikke appen finne på pris eller GTIN. For løse råvarer uten GTIN brukes fortsatt manuell registrering, uten falsk GTIN-bekreftelse.
+
+Installer: Ta backup, erstatt app.js og index.html i GitHub, Commit changes, oppdater Safari. Ingen SQL eller Edge Function-endringer.
+
+Test: Søk agurk, paprika, potet, brokkoli. Kontroller at råvarer rangeres over dressing/chips/ferdigretter. Kontroller GTIN, butikk og pakning før du legger til.
+
+Kontroll: JS-syntaks og ZIP-integritet. Ikke testet mot aktiv Supabase/Kassalapp eller iPhone.
