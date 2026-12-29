@@ -2339,6 +2339,8 @@ let activePricePanel = null;
       }
       // Smart varealternativ: separate GTINs are suggestions, never exact matches.
       if(freshMode==='potet'){
+          const selectedMode=document.getElementById('potatoMode')?.value||'flexible';
+          const selectedVariety=document.getElementById('potatoVariety')?.value||'Asterix';
         const choices=ordered.map(entry=>{
           const product=entry.product||entry;
           const name=String(product.name||product.product_name||product.title||'');

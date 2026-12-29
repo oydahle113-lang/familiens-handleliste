@@ -1,0 +1,5 @@
+40.2.24.13.1 - feilretting
+
+Rettet ReferenceError: selectedMode is not defined. selectedMode og selectedVariety defineres i riktig scope før filtrering av Smart varealternativ. Ingen andre søkeregler eller Supabase-endringer.
+
+Sikkerhetskopier, erstatt app.js og index.html i GitHub, commit, oppdater Safari. Test potet med begge valg. Syntaks og ZIP er kontrollert; ikke live-testet mot Kassalapp.
