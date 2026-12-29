@@ -1,0 +1,7 @@
+Familieappen 40.2.24.12 - målrettet feilretting
+
+Potet-triggeren bruker nå direkte kontroll av søkeordet (potet/poteter), og status for utvidet søk vises alltid for disse søkene. Feilaktig «Ingen treff» fjernet når bearbeidede Kassalapp-treff finnes. «Vis flere» påvirker ikke det lukkede panelet med andre treff.
+
+Dette er ikke en ny flerproduktskanner. Anbefalt neste steg er skannekurv: skann fortløpende til en midlertidig liste, slå sammen samme GTIN til antall, gjennomgå ukjente varer, og bekreft én samlet overføring til handlelisten. Kamera og API-beskyttelse må testes særskilt før implementering.
+
+Installer: ta sikkerhetskopi, erstatt app.js og index.html i GitHub, commit, oppdater Safari. Ingen SQL/Edge Function-endringer. Ikke live-testet.

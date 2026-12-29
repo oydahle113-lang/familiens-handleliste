@@ -2262,7 +2262,8 @@ let activePricePanel = null;
       // v40.2.24.11: reuse EXACTLY the working direct product search path.
       let extraStatus='';
       let searchDetails=[];
-      if(produceQuery(vare)==='potet' && !rawAll.some(e=>rawPotato(String((e.product||e).name||(e.product||e).product_name||'')))){
+      if(/^potet(?:er)?$/i.test(vare.trim()))extraStatus='Utvidet søk: vurderer behov for flere potetsøk.';
+      if(/^potet(?:er)?$/i.test(vare.trim()) && !rawAll.some(e=>rawPotato(String((e.product||e).name||(e.product||e).product_name||'')))){
         const terms=['Asterix','mandelpoteter','poteter 2 kg'];
         const merged=[...rawAll];
         const seen=new Set(rawAll.map(e=>gtinDetails(e).gtin||norm((e.product||e).name||'')));
@@ -2317,7 +2318,7 @@ let activePricePanel = null;
       intro.textContent =
         "Velg riktig merke og pakningsstørrelse. Ulike produkter kan ikke sammenlignes direkte. Prisene er fra Kassalapp og kan avvike i butikk.";
       box.append(intro);
-      if(extraStatus){const n=document.createElement('p');n.className='muted';n.textContent=extraStatus;box.append(n);}
+      if(/^potet(?:er)?$/i.test(vare.trim())){const n=document.createElement('p');n.className='muted';n.textContent=extraStatus||'Utvidet søk: ingen tilleggssøk nødvendig.';box.append(n);}
       let count = 0;
       const ordered=[...raw].sort((a,b)=>{
         const pa=a.product||a,pb=b.product||b;
@@ -2575,11 +2576,11 @@ let activePricePanel = null;
         let visible=5;
         const showMore=btn('Vis 5 flere produkter ('+count+' treff)',()=>{
           visible=Math.min(count,visible+5);
-          [...box.querySelectorAll('.row')].forEach((r,i)=>r.hidden=i>=visible);
+          [...box.querySelectorAll('.row')].filter(r=>!otherResults.contains(r)).forEach((r,i)=>r.hidden=i>=visible);
           showMore.hidden=visible>=count;
         });box.append(showMore);
         }
-        if (!count) box.append(document.createTextNode("Ingen treff."));
+        if (!count && !otherCount) box.append(document.createTextNode('Ingen treff.'));
     } catch (e) {
       box.textContent =
         "Prissøk feilet: " +
