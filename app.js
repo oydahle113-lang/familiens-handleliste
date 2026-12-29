@@ -435,14 +435,14 @@
       }
       function dateFromPrice(v,product){
         const history=Array.isArray(v.price_history)?v.price_history:Array.isArray(product.price_history)?product.price_history:[];
-        return checkedDate(v.checked||v.last_checked||v.date||v.checked_at||v.current_price?.date||history[0]?.date||product.current_price?.date||product.last_checked);
+        return checkedDate(v.checked||v.price_last_checked||v.last_checked||v.date||v.checked_at||v.current_price?.date||v.current_price_details?.date||((v===product||!v.store)?history[0]?.date:null)||((v===product||!v.store)?product.price_last_checked:null)||product.current_price_details?.date||product.current_price?.date||product.last_checked);
       }
 function priceCandidates(item) {
       const product = item.product || item;
       const candidates = Array.isArray(product.prices) ? [...product.prices] :
         Array.isArray(item.prices) ? [...item.prices] : [];
       if (product.current_price != null)
-        candidates.push({current_price:product.current_price,store:product.store,date:product.current_price?.date});
+        candidates.push({current_price:product.current_price,store:product.store,date:product.current_price_details?.date||product.price_last_checked||product.current_price?.date});
       else if (!candidates.length && product.price != null)
         candidates.push({price:product.price,store:product.store || product.store_name});
       const storeLabel = v => typeof v === 'string' ? v : v && typeof v === 'object' ?
@@ -2367,7 +2367,7 @@ let activePricePanel = null;
           const product=entry.product||entry;
           const name=String(product.name||product.product_name||product.title||'');
           const size=String(product.weight||product.size||product.package_size||'');
-          const prices=priceCandidates(entry);
+          const prices=priceCandidates(entry).filter(priceFresh);
           const m=packMeasure({label:name,size});
           const kg=m&&m.unit==='kg'?m.amount:m&&m.unit==='g'?m.amount/1000:null;
           const best=prices[0];
@@ -2430,6 +2430,7 @@ let activePricePanel = null;
           candidates.push({
             current_price: product.current_price,
             store: product.store,
+            date: product.current_price_details?.date || product.price_last_checked || null,
           });
         else if (!candidates.length && product.price != null)
           candidates.push({
@@ -2455,6 +2456,7 @@ let activePricePanel = null;
             store: storeLabel(
               p.store || p.store_name || p.vendor || product.store,
             ),
+            checked: dateFromPrice(p,product),
           }))
           .filter((p) => Number.isFinite(p.value) && p.value >= 0)
           .sort((a, b) => a.value - b.value);
@@ -2464,6 +2466,7 @@ let activePricePanel = null;
         title.textContent =
           name + (brand ? " · " + brand : "") + (size ? " · " + size : "");
         row.append(title);
+        if(prices.length){const dates=document.createElement('small');dates.className='muted';dates.textContent='📅 '+prices.map(v=>v.store+': '+priceBadge(v)).join(' · ');row.append(dates);}
         if(freshMode){
           const score=produceRank(vare,product);
           const badge=document.createElement('small');badge.className='badge';
