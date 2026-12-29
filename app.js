@@ -466,7 +466,7 @@
     }
     // 40.2.24.7: Rank basic fresh produce ahead of dishes containing the ingredient.
     const freshRoots={
-      agurk:['agurk'],paprika:['paprika'],potet:['potet','poteter','mandelpotet','amandine','nypotet','kokefast','melne poteter'],
+      agurk:['agurk'],paprika:['paprika'],potet:['potet','poteter','mandelpotet','asterix','beate','amandine','nypotet','kokefast','melne poteter'],
       brokkoli:['brokkoli'],løk:['løk','gul løk','rødløk'],gulrot:['gulrot'],tomat:['tomat']
     };
     const processedProduceWords=['dressing','saus','krydder','pulver','chips','potetgull','pommes','frites','salat','suppe',
@@ -481,7 +481,7 @@
       const n=norm(label).replace(/[^a-zæøå0-9]+/g,' ').trim();
       const blocked=/\b(søtpotet(?:er)?|smoothie|barnemat|baby|nestle|nestlé|lillego|kylling|kjøttboller|fløtepotet(?:er)?|potetbåter|potetmos|potetgull|chips|pommes|frites|grateng|gryte|suppe|salat|puré|pure|stappe|mos|krydder|pulver|ferdig|snacks|fries|røsti|rosti|potetkake|potetlefse|potetchips|potetmel|potetgrateng|stekt|kokte|bakt|bakte|grillet|med|m\/|miks|mix|middag)\b/;
       if(blocked.test(n))return false;
-      return /\b(potet|poteter|mandelpotet|mandelpoteter|asterix|amandine|nypotet|nypoteter|kokefast|kokefaste|melne poteter|beatepotet|folvapotet|pimpernelpotet|kerrs pink)\b/.test(n);
+      return /\b(potet|poteter|mandelpotet|mandelpoteter|asterix|amandine|nypotet|nypoteter|kokefast|kokefaste|melne poteter|beate|beatepotet|folvapotet|pimpernelpotet|kerrs pink)\b/.test(n);
     }
     function produceRank(query,item){
       const key=produceQuery(query);
@@ -2259,44 +2259,41 @@ let activePricePanel = null;
         : Array.isArray(payload.data)
           ? payload.data
           : [];
-      // v40.2.24.11: reuse EXACTLY the working direct product search path.
-      let extraStatus='';
-      let searchDetails=[];
-      if(/^potet(?:er)?$/i.test(vare.trim()))extraStatus='Utvidet søk: vurderer behov for flere potetsøk.';
-      if(/^potet(?:er)?$/i.test(vare.trim()) && !rawAll.some(e=>rawPotato(String((e.product||e).name||(e.product||e).product_name||'')))){
-        const terms=['Asterix','mandelpoteter','poteter 2 kg'];
-        const merged=[...rawAll];
-        const seen=new Set(rawAll.map(e=>gtinDetails(e).gtin||norm((e.product||e).name||'')));
-        let added=0;
-        for(const term of terms){
-          try{
-            const response=await db.functions.invoke('kassalapp-priser',{body:{vare:term}});
-            if(response.error){
-              let message=response.error.message||'Ukjent feil';
-              try{if(response.error.context){const j=await response.error.context.json();message=j.error||j.message||message;}}catch(e){}
-              throw Error(message);
-            }
-            if(response.data?.error)throw Error(String(response.data.error));
-            const found=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
-            let rawCount=0,withoutStore=0,withoutPrice=0;
-            for(const entry of found){
-              const product=entry.product||entry;
-              const label=String(product.name||product.product_name||product.title||'');
-              if(!rawPotato(label))continue;
-              rawCount++;
-              const prices=priceCandidates(entry);
-              if(!prices.length){withoutPrice++;continue;}
-              const key=gtinDetails(entry).gtin||norm(label);
-              if(seen.has(key))continue;
-              seen.add(key);merged.push(entry);added++;
-            }
-            searchDetails.push(term+': '+found.length+' treff, '+rawCount+' mulige rå poteter, '+withoutPrice+' uten pris i valgte butikker');
-            if(added>=5)break;
-          }catch(e){extraStatus='Utvidet søk stoppet: '+(e.message||String(e));break;}
+        // 40.2.24.13: Potato is a product GROUP, not a single GTIN.
+        // Only explicit search on the generic group triggers bounded extra lookups.
+        const potatoGroup=/^potet(?:er)?$/i.test(vare.trim());
+        let extraStatus='';
+        if(potatoGroup){
+          const choice=document.getElementById('potatoMode')?.value||'flexible';
+          const variety=document.getElementById('potatoVariety')?.value||'Asterix';
+          const names=choice==='specific'?[variety]:['Asterix','Beate','Amandine'];
+          const seen=new Set(rawAll.map(e=>gtinDetails(e).gtin||norm((e.product||e).name||'')));
+          const merged=[...rawAll],logs=[];
+          let added=0;
+          for(const term of names){
+            try{
+              const response=await db.functions.invoke('kassalapp-priser',{body:{vare:term}});
+              if(response.error){let text=response.error.message||'Ukjent feil';try{const j=await response.error.context?.json();text=j?.error||j?.message||text;}catch(e){}throw Error(text);}
+              if(response.data?.error)throw Error(String(response.data.error));
+              const found=Array.isArray(response.data?.produkter)?response.data.produkter:Array.isArray(response.data?.data)?response.data.data:[];
+              let eligible=0,noPrice=0;
+              for(const entry of found){
+                const product=entry.product||entry;
+                const label=String(product.name||product.product_name||product.title||'');
+                if(!rawPotato(label))continue;
+                if(choice==='specific'&&!norm(label).includes(norm(variety)))continue;
+                eligible++;
+                if(!priceCandidates(entry).length){noPrice++;continue;}
+                const key=gtinDetails(entry).gtin||norm(label);
+                if(seen.has(key))continue;
+                seen.add(key);merged.push(entry);added++;
+              }
+              logs.push(term+': '+found.length+' treff, '+eligible+' råvarer, '+noPrice+' uten pris i valgte butikker');
+            }catch(e){logs.push(term+': søk stoppet ('+(e.message||String(e))+')');break;}
+          }
+          rawAll=merged;
+          extraStatus='Utvidet søk gjennomført: '+added+' nye potetprodukter. '+logs.join(' · ');
         }
-        rawAll=merged;
-        extraStatus=(extraStatus?extraStatus+'. ':'')+'Utvidet søk: '+added+' nye potetprodukter. '+searchDetails.join(' · ');
-      }
       const raw=rawAll.map(entry=>{
         const product=entry.product||entry;
         const filtered=priceCandidates(entry);
@@ -2352,7 +2349,7 @@ let activePricePanel = null;
           const best=prices[0];
           const unitPrice=kg&&kg>0&&best?best.price/kg:null;
           return {entry,name,size,kg,best,unitPrice};
-        }).filter(v=>rawPotato(v.name)&&v.best&&Number.isFinite(v.best.price)&&v.best.price>0);
+        }).filter(v=>rawPotato(v.name)&&(selectedMode!=='specific'||norm(v.name).includes(norm(selectedVariety)))&&v.best&&Number.isFinite(v.best.price)&&v.best.price>0);
         const unique=[...new Map(choices.map(v=>[v.name+'|'+v.size+'|'+v.best.store,v])).values()];
         unique.sort((a,b)=>(Number.isFinite(a.unitPrice)?0:1)-(Number.isFinite(b.unitPrice)?0:1) || (a.unitPrice??Infinity)-(b.unitPrice??Infinity));
         const panel=document.createElement('details');panel.className='card';
@@ -2590,6 +2587,16 @@ let activePricePanel = null;
   }
   $("shopStoreFilter")?.addEventListener("change", render);
   $("livePrice").addEventListener("click", () => run(lookupKassalapp));
+    function potatoControlsUpdate(){
+      const group=/^potet(?:er)?$/i.test($('name').value.trim());
+      $('potatoGroupControls').hidden=!group;
+      const specific=$('potatoMode').value==='specific';
+      $('potatoVariety').hidden=!group||!specific;
+      $('potatoVarietyLabel').hidden=!group||!specific;
+    }
+    $('potatoMode').addEventListener('change',potatoControlsUpdate);
+    $('name').addEventListener('input',potatoControlsUpdate);
+    potatoControlsUpdate();
   $("name").addEventListener("input", () => {
     if (selectedProduct && norm(selectedProduct.name) !== norm($("name").value)) selectedProduct = null;
     showBestOffer();

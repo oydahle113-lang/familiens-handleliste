@@ -1,0 +1,7 @@
+Familieappen 40.2.24.13 - varegruppe Poteter
+
+Når varefeltet er potet/poteter kan du velge billigste vanlige middagspotet eller en bestemt sort. Søker inntil tre navngitte sorter sekvensielt (Asterix, Beate, Amandine), eller én valgt sort. Resultater fra Kassalapp samles, filtreres etter fersk potet og familiens butikker, og sammenlignes på kilopris når pakningsvekt er kjent. GTIN beholdes for hver vare. Ingen automatisk produktbytte. Viser status fra hvert søk.
+
+Kassalapp kan mangle råvarer og priser. Ekstra oppslag kan møte 429; ved feil stopper tilleggssøket. Dette er ikke live-testet. Ingen SQL eller Edge Function-endringer.
+
+Installer: sikkerhetskopier, erstatt app.js og index.html i GitHub, commit, åpne på nytt i Safari. Test først potet med fleksibelt valg, så bestemt sort Beate. Skannekurv kommer i senere versjon.
