@@ -1,0 +1,8 @@
+Familieappen 40.2.24.14 - prisdato og tryggere anbefalinger
+
+Erstatt app.js og index.html i GitHub Pages. Ta sikkerhetskopi.
+Ny prisdato leses fra Kassalapp price_history/current_price/last_checked når feltet finnes.
+0-7 dager gronn, 8-14 gul, eldre/ukjent ikke brukt i automatisk anbefaling.
+Gamle priser kan fortsatt vises som historiske treff. Egne priser kan legges inn i eksisterende manuelle prisfelt; ingen ny database for familieprishistorikk i denne versjonen.
+Kassalapp Edge Function maa videreformidle dato-feltene fra API-et. Hvis den ikke gjor det, merkes prisdato ukjent og automatiske forslag blir tomme.
+Ingen SQL-endringer. Ikke live-testet mot familiens tilkobling.

@@ -247,7 +247,7 @@
             const prev=stores.get(observation.store);
             if(!prev||observation.price<prev.price)stores.set(observation.store,observation);
           }
-          const prices=[...stores.values()].sort((a,b)=>a.price-b.price);
+          const prices=[...stores.values()].filter(priceFresh).sort((a,b)=>a.price-b.price);
           const best=prices[0];
           if(!validGtin(x.gtin)){info.textContent='⚠️ GTIN mangler. Identifiser varen med Finn pris først. Ingen sikker sammenligning.';continue;}
           if(!best){info.textContent='Ingen sammenlignbar pris med samme GTIN tilgjengelig.';continue;}
@@ -415,18 +415,40 @@
     const priceCache = new Map();
     const chosenProductPrices=new Map();
     function rememberedOffers(x){const code=validGtin(x.gtin);const saved=chosenProductPrices.get(code);return saved&&Date.now()-saved.time<300000?saved.offers.filter(o=>compatiblePrice(x,o)):[];}
-    function priceCandidates(item) {
+          // 40.2.24.14: last verified price date, not product updated_at or search time.
+      function checkedDate(value){
+        if(!value)return null;
+        const text=typeof value==='string'?value:String(value);
+        if(!/^\d{4}-\d{2}-\d{2}/.test(text))return null;
+        const d=new Date(text.slice(0,10)+'T00:00:00Z');
+        return Number.isFinite(d.getTime())?text.slice(0,10):null;
+      }
+      function priceAge(date){
+        if(!date)return null;
+        const today=new Date(),day=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+        return Math.floor((day-Date.parse(date+'T00:00:00Z'))/86400000);
+      }
+      function priceFresh(v){const age=priceAge(v.checked);return age!==null&&age>=0&&age<=14;}
+      function priceBadge(v){
+        const age=priceAge(v.checked);
+        return age===null?'⚪ Prisdato ukjent':age<0?'⚪ Ugyldig fremtidig prisdato':age<=7?'🟢 Kontrollert '+v.checked:age<=14?'🟡 Kontrollert '+v.checked:'🔴 Utdatert '+v.checked;
+      }
+      function dateFromPrice(v,product){
+        const history=Array.isArray(v.price_history)?v.price_history:Array.isArray(product.price_history)?product.price_history:[];
+        return checkedDate(v.checked||v.last_checked||v.date||v.checked_at||v.current_price?.date||history[0]?.date||product.current_price?.date||product.last_checked);
+      }
+function priceCandidates(item) {
       const product = item.product || item;
       const candidates = Array.isArray(product.prices) ? [...product.prices] :
         Array.isArray(item.prices) ? [...item.prices] : [];
       if (product.current_price != null)
-        candidates.push({current_price:product.current_price,store:product.store});
+        candidates.push({current_price:product.current_price,store:product.store,date:product.current_price?.date});
       else if (!candidates.length && product.price != null)
         candidates.push({price:product.price,store:product.store || product.store_name});
       const storeLabel = v => typeof v === 'string' ? v : v && typeof v === 'object' ?
         String(v.name || v.store_name || v.chain || v.vendor || v.code || 'Butikk ikke oppgitt') : 'Butikk ikke oppgitt';
       return candidates.map(v => ({price:Number(v.price ?? v.current_price ?? v.amount),
-        store:storeLabel(v.store || v.store_name || v.vendor || product.store)}))
+        store:storeLabel(v.store || v.store_name || v.vendor || product.store),checked:dateFromPrice(v,product)}))
         .filter(v => Number.isFinite(v.price) && v.price >= 0 && allowedStore(v.store))
         .sort((a,b)=>a.price-b.price);
     }
@@ -702,7 +724,7 @@
               const exact=[...rememberedOffers(identity),...(found?.offers||[]).filter(o=>compatiblePrice(identity,o))];
               const stores=new Map();
               for(const o of exact)for(const v of o.prices||[]){
-                if(!v.store||!allowedStore(v.store)||!Number.isFinite(v.price)||v.price<0)continue;
+                if(!v.store||!allowedStore(v.store)||!Number.isFinite(v.price)||v.price<0||!priceFresh(v))continue;
                 const key=storeKey(v.store),prev=stores.get(key);
                 if(!prev||v.price<prev.price)stores.set(key,{...v,product:o});
               }
@@ -2356,14 +2378,14 @@ let activePricePanel = null;
         unique.sort((a,b)=>(Number.isFinite(a.unitPrice)?0:1)-(Number.isFinite(b.unitPrice)?0:1) || (a.unitPrice??Infinity)-(b.unitPrice??Infinity));
         const panel=document.createElement('details');panel.className='card';
         const summary=document.createElement('summary');summary.textContent='💚 Smart varealternativ: poteter og kilopris ('+unique.length+')';panel.append(summary);
-        const warning=document.createElement('p');warning.className='muted';warning.textContent='Kun mulige rå poteter, ikke barnemat eller ferdigretter. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
+        const warning=document.createElement('p');warning.className='muted';warning.textContent='Bare priser kontrollert siste 14 dager inngår i anbefalingene. Kun mulige rå poteter, ikke barnemat eller ferdigretter. Pris per kg er beregnet fra pakningspris og oppgitt vekt. Løsvekt uten sikker pakningsvekt er ikke med. Kontroller sort, pakning, butikk og pris før du bytter.';panel.append(warning);
         if(!unique.length){const msg=document.createElement('p');msg.textContent='Ingen rå poteter med pris fra valgte butikker i treffene. Se status for tilleggssøk over.';panel.append(msg);}
         const reference=unique[0];
         unique.forEach((v,i)=>{
           const row=document.createElement('div');row.className='row';row.hidden=i>=5;
           const title=document.createElement('strong');title.textContent=(i===0&&Number.isFinite(v.unitPrice)?'🏆 Rimeligst per kg: ':'')+v.name;row.append(title);
           const info=document.createElement('div');info.className='muted';
-          info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+(Number.isFinite(v.unitPrice)?kr(v.unitPrice)+'/kg':'Kilopris ukjent')+' · '+v.best.store;row.append(info);
+          info.textContent=v.size+' · '+kr(v.best.price)+' per pakke · '+(Number.isFinite(v.unitPrice)?kr(v.unitPrice)+'/kg':'Kilopris ukjent')+' · '+v.best.store+' · '+priceBadge(v.best);row.append(info);
           if(i>0&&Number.isFinite(v.unitPrice)&&Number.isFinite(reference.unitPrice)){const difference=document.createElement('div');difference.className='muted';difference.textContent='Forskjell mot rimeligste: '+kr(v.unitPrice-reference.unitPrice)+' mer per kg';row.append(difference);}
           const b=btn('Velg dette alternativet',()=>{
             const target=[...box.querySelectorAll('[data-potato-choice]')].find(x=>x.dataset.potatoChoice===String(i));
@@ -2504,7 +2526,8 @@ let activePricePanel = null;
             const pick=btn('🛒 Legg direkte til handlelisten',()=>run(async()=>{
               if(!selectedCode){msg('GTIN mangler. Velg et annet treff eller registrer varen manuelt.');return;}
               const amount=1, chosenPrice=prices[0];
-              if(!allowedStore(chosenPrice.store))throw Error('Butikken er ikke valgt av familien.');
+              if(!priceFresh(chosenPrice)){msg('Prisen er eldre enn 14 dager eller mangler kontrolldato. Velg en oppdatert pris, eller registrer egen pris manuelt.');return;}
+                if(!allowedStore(chosenPrice.store))throw Error('Butikken er ikke valgt av familien.');
               const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin)===selectedCode);
               const message='Legge til '+name+'?\nGTIN: '+selectedCode+'\nPakning: '+(size||'Ikke oppgitt')+
                 '\nPris per pakke: '+kr(chosenPrice.value)+' hos '+chosenPrice.store+
@@ -2515,13 +2538,13 @@ let activePricePanel = null;
               const patch={price:chosenPrice.value,store:chosenPrice.store,price_basis:'package'};
               if(existing){check(await db.from('shopping_items').update({...patch,quantity:Number(existing.quantity)+amount,unit:'stk'}).eq('id',existing.id).eq('family_id',family.id));}
               else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:amount,unit:'stk',gtin:selectedCode,package_size:size||name,image_url:safeImage(imageValue),added_by:user.id,...patch}));
-              const observed=prices.filter(v=>allowedStore(v.store)).map(v=>({price:v.value,store:v.store}));
+              const observed=prices.filter(v=>allowedStore(v.store)&&priceFresh(v)).map(v=>({price:v.value,store:v.store,checked:v.checked}));
               if(observed.length)chosenProductPrices.set(selectedCode,{time:Date.now(),offers:[{label:name,size,gtin:selectedCode,prices:observed,best:observed[0],matchScore:3}]});
               await refresh();box.hidden=true;tools.open=false;hero.scrollIntoView({behavior:'smooth',block:'start'});
               msg('✅ '+name+' er lagret på handlelisten med pris per pakke.');
             }));
             const chooseOnly=btn('Bruk i skjemaet',()=>{
-              $('name').value=name;$('unit').value='stk';$('qty').value='1';$('price').value=prices[0].value;
+              $('name').value=name;$('unit').value='stk';$('qty').value='1';$('price').value=priceFresh(prices[0])?prices[0].value:'';
               selectedProduct={name,image_url:safeImage(imageValue),ean:selectedCode,gtin:selectedCode,package_size:size||name};
               const allowed=[...$('store').options].find(o=>norm(o.value)===norm(prices[0].store));
               if(allowed)$('store').value=allowed.value;
@@ -2536,7 +2559,7 @@ let activePricePanel = null;
               const zName=String(z.name||z.product_name||z.title||'');
               const zSize=String(z.weight||z.size||z.package_size||'');
               const zBrand=String(z.brand||z.brand_name||'');
-              const ps=priceCandidates(e),gtin=gtinDetails(e).gtin;
+              const ps=priceCandidates(e).filter(priceFresh),gtin=gtinDetails(e).gtin;
               return {label:zName,size:zSize,brand:zBrand,gtin,prices:ps,best:ps[0]};
             }).filter(o=>o.best&&comparablePackFamily(current,o));
             if(pack&&alternatives.length){
@@ -3074,7 +3097,7 @@ let activePricePanel = null;
         const title=document.createElement('strong');title.textContent=name+(size?' · '+size:'');box.append(title);
         const identity=document.createElement('p');identity.className='muted';identity.textContent='GTIN '+code+' · '+(matches.length?'Bekreftet i Kassalapp-treff':'Kjent fra familiens register');box.append(identity);
         if(image){const img=document.createElement('img');img.src=image;img.alt='Produktbilde';img.style.cssText='width:80px;height:80px;object-fit:contain';box.append(img);}
-        let observations=matches.flatMap(entry=>priceCandidates(entry));
+        let observations=matches.flatMap(entry=>priceCandidates(entry)).filter(priceFresh);
         // The shopping-list price flow normalizes price-bearing product hits.
         // Only reuse offers whose GTIN matches the scanned barcode exactly.
         let priceNotice='';
@@ -3093,13 +3116,13 @@ let activePricePanel = null;
         const prices=[...stores.values()].sort((x,y)=>x.price-y.price);
         const best=prices[0]||null;
         const result=document.createElement('p');result.className='muted';
-        result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · hentet '+new Date().toLocaleString('nb-NO')+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker. '+priceNotice;
+        result.textContent=best?'🏆 Laveste registrerte pris: '+kr(best.price)+' hos '+best.store+' · '+priceBadge(best)+'. Ikke garantert dagspris.':'Ingen sammenlignbar pris fra familiens valgte butikker. '+priceNotice;
         box.append(result);
         for(const offer of prices){const line=document.createElement('div');line.className='muted';line.textContent=offer.store+' · '+kr(offer.price)+(offer===best?' 🥇':' · '+kr(offer.price-best.price)+' dyrere');box.append(line);}
           // v40.2.24.3: one scanner add flow, with optional confirmed store price.
           // Cache exact-GTIN observations for the shopping-list price report.
           if(prices.length && (matches.length || registered)){
-            const offer={label:name,size,gtin:code,prices:prices.map(v=>({price:v.price,store:v.store})),best:prices[0],matchScore:3,imageUrl:image};
+            const offer={label:name,size,gtin:code,prices:prices.map(v=>({price:v.price,store:v.store,checked:v.checked})),best:prices[0],matchScore:3,imageUrl:image};
             chosenProductPrices.set(code,{time:Date.now(),offers:[offer]});
           }
           const choice=document.createElement('select');
