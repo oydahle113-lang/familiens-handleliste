@@ -17,17 +17,63 @@ function validPeriod(){const from=$('hunterFrom').value,until=$('hunterUntil').v
 $('hunterSave').addEventListener('click',()=>task($('hunterSave'),'⏳ Lagrer avis ...',async()=>{const p=validPeriod(),user=await connect();check(await db.from('family_flyers').insert({family_id:familyId,store:$('hunterStore').value,valid_from:p.from,valid_until:p.until,source_url:p.source||null,confirmed:true,created_by:user.id}));await reload();say('✅ Avisstatus lagret. OCR-forslag må lagres separat.');}));
 function loadOCR(){return new Promise((resolve,reject)=>{if(window.Tesseract)return resolve();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=()=>window.Tesseract?resolve():reject(Error('OCR kunne ikke startes.'));s.onerror=()=>reject(Error('OCR-biblioteket kunne ikke lastes fra CDN.'));document.head.append(s);});}
 // Conservative candidate extraction: line text with a nearby price, never silently approved.
-function candidatesFrom(text,page){const lines=text.split(/\n/).map(s=>s.trim()).filter(Boolean);const results=[];for(let i=0;i<lines.length;i++){const line=lines[i];const match=line.match(/(?:^|\s)(\d{1,4})[,.](\d{2})(?:\s*(?:kr|pr\.?\s*kg))?/i);if(!match)continue;const price=Number(match[1]+'.'+match[2]);if(price<=0||price>5000)continue;const nearby=[lines[i-2],lines[i-1],line.replace(match[0],''),lines[i+1]].filter(Boolean);const name=nearby.find(v=>/[a-zæøå]{4,}/i.test(v)&&!/^(før|pris|uke|gjelder|rema|stange\s+\d|prior\s+\d)/i.test(v))||'';if(!name)continue;results.push({name:name.slice(0,100),price,basis:/pr\.?\s*kg|per\s*kg/i.test(line+' '+(lines[i+1]||''))?'kg':'unknown',page});if(results.length>=12)break;}return results;}
+function candidatesFrom(text,page){
+ const lines=text.split(/\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean),results=[];
+ const pricePattern=/(?:^|\s)(\d{1,4})[,.](\d{2})(?:\s*(?:kr|pr\.?\s*kg))?/i;
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],match=line.match(pricePattern);if(!match)continue;
+  const price=Number(match[1]+'.'+match[2]);if(price<=0||price>5000)continue;
+  const neighborhood=[lines[i-2],lines[i-1],line.replace(match[0],''),lines[i+1],lines[i+2]].filter(Boolean);
+  const names=neighborhood.filter(v=>/[a-zæøå]{4,}/i.test(v)&&!/^(før|pris|uke|gjelder|rema|pr\.?\s*kg|kr\b)/i.test(v));
+  if(!names.length)continue;
+  const name=names.sort((a,b)=>b.length-a.length)[0].slice(0,100);
+  const context=neighborhood.join(' ');
+  results.push({name,price,basis:/pr\.?\s*kg|per\s*kg|kr\s*\/\s*kg/i.test(context)?'kg':'unknown',page});
+  if(results.length>=18)break;
+ }
+ return results;
+}
+async function tiles(file){
+ const bitmap=await createImageBitmap(file);try{
+  const W=bitmap.width,H=bitmap.height;
+  // Whole image plus overlapping quarters: prices and product captions often sit in different regions.
+  const regions=[{x:0,y:0,w:W,h:H}];
+  if(W>=600&&H>=400){const w=Math.ceil(W*.58),h=Math.ceil(H*.58);for(const y of [0,H-h])for(const x of [0,W-w])regions.push({x,y,w,h});}
+  return regions.map(r=>{const canvas=document.createElement('canvas');const scale=Math.min(2,2400/Math.max(r.w,r.h));canvas.width=Math.round(r.w*scale);canvas.height=Math.round(r.h*scale);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);return canvas;});
+ }finally{bitmap.close();}
+}
 function candidateCard(item){const box=document.createElement('div');box.className='hunter-candidate';const title=document.createElement('strong');title.textContent='🔎 Forslag fra side '+item.page+' · må kontrolleres';box.append(title);
 const name=document.createElement('input');name.value=item.name;name.maxLength=150;name.setAttribute('aria-label','Produktnavn');
-const price=document.createElement('input');price.type='number';price.min='0.01';price.step='0.01';price.value=item.price;price.setAttribute('aria-label','Pris');
+const price=document.createElement('input');price.type='number';price.min='0.01';price.step='0.01';price.value=item.price||'';price.setAttribute('aria-label','Pris');
 const basis=document.createElement('select');[['unknown','Velg prisgrunnlag'],['kg','Per kg'],['package','Per pakke/stk']].forEach(([v,t])=>basis.add(new Option(t,v)));basis.value=item.basis;
 const label=document.createElement('small');label.textContent='Produktnavn';box.append(label,name);const pLabel=document.createElement('small');pLabel.textContent='Pris';box.append(pLabel,price);const bLabel=document.createElement('small');bLabel.textContent='Prisen gjelder';box.append(bLabel,basis);
 const feedback=document.createElement('div');feedback.className='muted';box.append(feedback);
 box.append(button('💾 Lagre som forslag',async()=>{feedback.textContent='⏳ Lagrer ...';try{const period=validPeriod();await connect();const n=name.value.trim(),v=Number(price.value);if(n.length<2||n.length>150||!Number.isFinite(v)||v<=0||v>100000||basis.value==='unknown')throw Error('Kontroller produktnavn, pris og om prisen gjelder kg eller pakke.');check(await db.from('flyer_offer_candidates').insert({family_id:familyId,store:$('hunterStore').value,product_name:n,offer_price:v,price_basis:basis.value,valid_from:period.from,valid_until:period.until,source_url:period.source||null,page_number:item.page,status:'suggested'}));feedback.textContent='✅ Lagret som forslag. Søk etter varen i handlelisten for å godkjenne.';}catch(e){feedback.textContent='⚠️ '+(e.message||String(e));}}));return box;}
 function showCandidates(items){const box=$('hunterCandidates');box.replaceChildren();const title=document.createElement('h3');title.textContent='Mulige produkttilbud ('+items.length+')';box.append(title);const note=document.createElement('p');note.className='muted';note.textContent='OCR kan koble feil pris til feil produkt. Kontroller hvert forslag mot originalbildet før lagring. Du kan også legge inn et manglende produkt manuelt.';box.append(note);for(const item of items.slice(0,35))box.append(candidateCard(item));box.append(button('➕ Legg inn manglende tilbudsforslag',()=>box.append(candidateCard({name:'',price:'',basis:'unknown',page:1}))));}
-$('hunterScan').addEventListener('click',()=>task($('hunterScan'),'⏳ Leser bilder ...',async()=>{const files=[...$('hunterFile').files];if(!files.length)throw Error('Velg bilder først.');if(files.length>15||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024))throw Error('Maks 15 JPG/PNG/WebP, 8 MB per bilde.');await loadOCR();const worker=await window.Tesseract.createWorker('nor');const texts=[],items=[];try{for(let i=0;i<files.length;i++){say('🔎 Leser side '+(i+1)+' av '+files.length);const result=await worker.recognize(files[i]);const text=result.data?.text||'';texts.push('SIDE '+(i+1)+'\n'+text);items.push(...candidatesFrom(text,i+1));}}finally{await worker.terminate();}ocrPages=texts;$('hunterOcrText').value=texts.join('\n\n');$('hunterOcrDetails').hidden=false;showCandidates(items);$('hunterOcrStatus').textContent='OCR ferdig. '+items.length+' usikre forslag. Kontroller dato, pris og produkt mot avisen.';say('✅ OCR ferdig. Ingen forslag er lagret automatisk.');}));
-function matches(query,name){const q=norm(query),n=norm(name);if(q.length<3)return false;return n.includes(q)||q.includes(n)||q.split(/\s+/).every(t=>n.includes(t));}
+$('hunterScan').addEventListener('click',()=>task($('hunterScan'),'⏳ Leser bilder ...',async()=>{
+ const files=[...$('hunterFile').files];if(!files.length)throw Error('Velg bilder først.');
+ if(files.length>12||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024))throw Error('Maks 12 JPG/PNG/WebP, 8 MB per bilde.');
+ await loadOCR();const worker=await window.Tesseract.createWorker('nor');const texts=[],items=[];
+ try{for(let i=0;i<files.length;i++){
+  const canvases=await tiles(files[i]);const segments=[];
+  for(let k=0;k<canvases.length;k++){
+   say('🔎 Bilde '+(i+1)+'/'+files.length+', område '+(k+1)+'/'+canvases.length);
+   const result=await worker.recognize(canvases[k]);const text=result.data?.text||'';
+   segments.push('OMRÅDE '+(k+1)+'\n'+text);items.push(...candidatesFrom(text,i+1));
+   canvases[k].width=0;canvases[k].height=0;
+  }
+  texts.push('SIDE '+(i+1)+'\n'+segments.join('\n\n'));
+ }}finally{await worker.terminate();}
+ const unique=new Map();for(const item of items){const key=norm(item.name)+'|'+item.price+'|'+item.page;if(!unique.has(key))unique.set(key,item);}
+ ocrPages=texts;$('hunterOcrText').value=texts.join('\n\n');$('hunterOcrDetails').hidden=false;
+ showCandidates([...unique.values()]);$('hunterOcrStatus').textContent='OCR ferdig. '+unique.size+' usikre forslag. Sjekk hver pris mot originalbildet.';
+ say('✅ Forbedret bildelesing ferdig. Ingen forslag er lagret automatisk.');
+}));
+$('hunterManual').addEventListener('click',()=>{
+ const box=$('hunterCandidates');box.append(candidateCard({name:'',price:'',basis:'unknown',page:1}));
+ box.lastElementChild.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
+function matches(query,name){const q=norm(query),n=norm(name);if(q.length<3)return false;return n.includes(q)||q.split(/\s+/).filter(t=>t.length>=3).every(t=>n.includes(t));}
 async function shopSearch(){const panel=$('flyerShopOffers'),name=$('name').value.trim(),seq=++querySerial;if(name.length<3){panel.hidden=true;return;}panel.hidden=false;panel.textContent='🔎 Søker avistilbud ...';try{await connect();const [approved,candidates]=await Promise.all([db.from('product_offers').select('*').eq('family_id',familyId).lte('valid_from',day()).gte('valid_until',day()).limit(200),db.from('flyer_offer_candidates').select('*').eq('family_id',familyId).eq('status','suggested').lte('valid_from',day()).gte('valid_until',day()).limit(200)]);const a=check(approved)||[],c=check(candidates)||[];if(seq!==querySerial)return;panel.replaceChildren();const relevant=[...a.map(x=>({...x,kind:'approved'})),...c.map(x=>({...x,kind:'suggested'}))].filter(x=>matches(name,x.product_name));if(!relevant.length){panel.textContent='Ingen gyldige, registrerte treff. Avisen kan være registrert uten at produktene er lest eller lagret som forslag.';return;}const heading=document.createElement('strong');heading.textContent='📰 Avistilbud og forslag ('+relevant.length+')';panel.append(heading);for(const x of relevant.slice(0,20)){const row=document.createElement('div');row.className='row';const text=document.createElement('p');text.className='muted';text.textContent=(x.kind==='suggested'?'🟠 OCR-forslag · ':'🟢 Godkjent · ')+x.product_name+' · '+money(x.offer_price)+'/'+(x.price_basis==='kg'?'kg':'pakke')+' · '+x.store+' · til '+x.valid_until;row.append(text);if(x.kind==='suggested'){row.append(button('✅ Kontroller og godkjenn',async()=>{if(!confirm('Er dette samme produkt som du skal kjøpe?\n'+x.product_name+'\n'+money(x.offer_price)+'/'+(x.price_basis==='kg'?'kg':'pakke')+'\n'+x.store+'\nKontroller mot avisen, inkludert dato og småskrift.'))return;try{await connect();check(await db.from('product_offers').insert({family_id:familyId,product_name:x.product_name,offer_price:x.offer_price,price_basis:x.price_basis,store:x.store,valid_from:x.valid_from,valid_until:x.valid_until,source_url:x.source_url||null}));check(await db.from('flyer_offer_candidates').update({status:'approved'}).eq('id',x.id).eq('family_id',familyId));await shopSearch();}catch(e){alert('Kunne ikke godkjenne: '+(e.message||String(e)));}}));}else{row.append(button('🛒 Bruk tilbud i skjemaet',()=>{if(!confirm('Bruk '+x.product_name+' til '+money(x.offer_price)+'/'+(x.price_basis==='kg'?'kg':'pakke')+'? Kontroller pakning og mengde.'))return;const sel=$('store');let option=[...sel.options].find(o=>norm(o.value)===norm(x.store));if(!option){option=new Option(x.store,x.store);sel.add(option);}sel.value=option.value;$('price').value=x.offer_price;$('unit').value=x.price_basis==='kg'?'kg':'stk';$('name').value=x.product_name;const info=document.createElement('p');info.className='muted';info.textContent='✅ Tilbud valgt. Trykk «Sjekk lager og legg til» for å lagre varen.';row.append(info);}));}panel.append(row);}}
 catch(e){if(seq===querySerial)panel.textContent='⚠️ Kunne ikke hente tilbud: '+(e.message||String(e));}}
 let timer;$('name').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(shopSearch,400);});

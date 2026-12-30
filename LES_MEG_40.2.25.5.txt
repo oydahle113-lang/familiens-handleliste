@@ -1,0 +1,8 @@
+Familiens handleliste 40.2.25.5 TEST
+1. Ta sikkerhetskopi.
+2. Erstatt index.html og tilbudsjegeren.js fra ZIP i GitHub Pages. app.js er uendret og inkludert for fullstendighet. Behold alle andre filer.
+3. Oppdater med Ctrl+Shift+R.
+4. Under Tilbud: velg bildene, dato, butikk, trykk Forbedret bildelesing. Hvert bilde analyseres som helside og fire overlappende omrader. Dette kan ta tid.
+5. Kontroller forslag manuelt mot annonsen, og velg kilopris/pakkepris. Lagre forslag og godkjenn fra handlelisten.
+6. Hvis OCR ikke finner kalkunbryst: bruk Legg inn tilbud uten OCR, fyll inn Prior kalkunbryst 179 kr/kg og kontroller dato/kilde.
+Ingen PDF, automatisk henting eller sikker automatisk kobling av produkt og pris. Ingen OCR-bilder lagres.
