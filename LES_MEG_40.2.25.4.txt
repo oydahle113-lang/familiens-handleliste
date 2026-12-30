@@ -1,0 +1,8 @@
+40.2.25.4 TEST
+1. Ta sikkerhetskopi av GitHub-filene.
+2. Kjor supabase_40.2.25.4.sql i Supabase SQL Editor.
+3. Last opp index.html, app.js og tilbudsjegeren.js til samme mappe. Behold alle andre filer.
+4. Ctrl+Shift+R for a oppdatere.
+5. Tilbud: velg avisbilder, angi dato, les bilder. OCR lager usikre forslag; kontroller navn/pris/enhet, kryss av for datokontroll og lagre forslag.
+6. Handle: sok etter produkt, godkjenn relevant forslag, og bruk deretter tilbudet.
+BEGRENSNINGER: OCR kobler ikke alltid riktig pris og produkt. Ingen automatisk godkjenning. Ingen PDF, automatisk henting eller lagring av bilder. Appen er syntakstestet, ikke testet mot din Supabase.
