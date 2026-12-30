@@ -1,59 +1,24 @@
 (()=>{'use strict';
-const el=id=>document.getElementById(id);
-const stores=['REMA 1000','KIWI','Coop Extra','Coop Obs','Coop Prix','MENY','SPAR','Joker','Bunnpris'];
-const API='https://nemdeodlshebvzwfsafx.supabase.co';
-const KEY='sb_publishable_K2Pc891HzHOQQUu70ras-A_VMMq8oxD';
-let client=null,familyId=null,flyers=[],working=false;
-function status(text){el('hunterMessage').textContent=text;}
-function today(){return new Date().toLocaleDateString('sv-SE');}
-function showError(e){status('⚠️ '+(e?.message||String(e)));}
-function requireOk(result){if(result.error)throw result.error;return result.data;}
-async function connect(){
- if(!window.supabase?.createClient)throw Error('Supabase-biblioteket er ikke lastet.');
- if(!client)client=window.supabase.createClient(API,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- const auth=requireOk(await client.auth.getUser());if(!auth?.user)throw Error('Logg inn i appen før du bruker Tilbudsjegeren.');
- const rows=requireOk(await client.from('family_members').select('family_id').eq('user_id',auth.user.id).limit(1));
- if(!rows?.length)throw Error('Brukeren mangler familietilknytning.');
- familyId=rows[0].family_id;return auth.user;
-}
-function draw(){
- const box=el('hunterStores');box.replaceChildren();
- for(const store of stores){
-  const records=flyers.filter(f=>f.store===store);
-  const current=records.find(f=>f.confirmed&&f.valid_from<=today()&&f.valid_until>=today());
-  const record=current||records[0];
-  const color=current?'green':record&&record.valid_from>today()?'orange':'red';
-  const card=document.createElement('div');card.className='hunter-card '+color;
-  const name=document.createElement('strong');name.textContent=(color==='green'?'🟢 ':color==='orange'?'🟠 ':'🔴 ')+store;
-  const note=document.createElement('small');note.textContent=current?'Gyldig til '+current.valid_until:record&&record.valid_from>today()?'Starter '+record.valid_from:record?'Utløpt eller ikke bekreftet':'Ingen gyldig avis registrert';
-  card.append(name,note);
-  if(record){const time=document.createElement('small');time.textContent='Registrert '+new Date(record.created_at).toLocaleString('nb-NO');card.append(time);
-   if(record.source_url){const link=document.createElement('a');link.href=record.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Åpne kilde ↗';card.append(link);}
-  }
-  box.append(card);
- }
-}
-async function refresh(){
- await connect();flyers=requireOk(await client.from('family_flyers').select('*').eq('family_id',familyId).order('created_at',{ascending:false}))||[];
- draw();status('✅ Status oppdatert '+new Date().toLocaleTimeString('nb-NO')+'. '+flyers.length+' registreringer funnet.');
-}
-async function perform(button,caption,task){
- if(working){status('⏳ En kontroll pågår allerede. Prøv igjen om litt.');return;}
- working=true;const old=button.textContent;button.disabled=true;button.textContent=caption;status(caption);
- try{await task();}catch(e){showError(e);console.error('Tilbudsjegeren:',e);}finally{working=false;button.disabled=false;button.textContent=old;}
-}
-el('hunterReload').addEventListener('click',()=>perform(el('hunterReload'),'⏳ Henter status ...',refresh));
-el('hunterSave').addEventListener('click',()=>perform(el('hunterSave'),'⏳ Lagrer avisstatus ...',async()=>{
- const store=el('hunterStore').value,from=el('hunterFrom').value,until=el('hunterUntil').value,source=el('hunterSource').value.trim();
- if(!from||!until||until<from)throw Error('Kontroller startdato og sluttdato.');
- if(source&&!/^https:\/\//i.test(source))throw Error('Kildelenken må begynne med https://');
- if(!el('hunterConfirmed').checked)throw Error('Kryss av for kontroll av dato og småskrift.');
- const user=await connect();
- requireOk(await client.from('family_flyers').insert({family_id:familyId,store,valid_from:from,valid_until:until,source_url:source||null,confirmed:true,created_by:user.id}));
- flyers=requireOk(await client.from('family_flyers').select('*').eq('family_id',familyId).order('created_at',{ascending:false}))||[];
- draw();el('hunterConfirmed').checked=false;
- status('✅ Lagret '+store+' ('+from+' til '+until+'). Bildene er ikke lagret.');
+const $=id=>document.getElementById(id),stores=['REMA 1000','KIWI','Coop Extra','Coop Obs','Coop Prix','MENY','SPAR','Joker','Bunnpris'];
+const API='https://nemdeodlshebvzwfsafx.supabase.co',KEY='sb_publishable_K2Pc891HzHOQQUu70ras-A_VMMq8oxD';
+let db=null,familyId=null,flyers=[],busy=false,ocrWorker=null;
+const say=s=>$('hunterMessage').textContent=s;
+const check=r=>{if(r.error)throw r.error;return r.data;};
+const today=()=>new Date().toLocaleDateString('sv-SE');
+async function connect(){if(!window.supabase)throw Error('Supabase-biblioteket mangler.');if(!db)db=window.supabase.createClient(API,KEY);const auth=check(await db.auth.getUser());if(!auth?.user)throw Error('Logg inn først.');const rows=check(await db.from('family_members').select('family_id').eq('user_id',auth.user.id).limit(1));if(!rows?.length)throw Error('Ingen familietilknytning.');familyId=rows[0].family_id;return auth.user;}
+function render(){const box=$('hunterStores');box.replaceChildren();for(const store of stores){const rows=flyers.filter(x=>x.store===store),active=rows.find(x=>x.confirmed&&x.valid_from<=today()&&x.valid_until>=today()),x=active||rows[0],state=active?'green':x&&x.valid_from>today()?'orange':'red';const card=document.createElement('div');card.className='hunter-card '+state;const title=document.createElement('strong');title.textContent=(state==='green'?'🟢 ':state==='orange'?'🟠 ':'🔴 ')+store;const detail=document.createElement('small');detail.textContent=active?'Gyldig til '+active.valid_until:x&&x.valid_from>today()?'Starter '+x.valid_from:x?'Utløpt eller ubekreftet':'Ingen gyldig avis registrert';card.append(title,detail);if(x?.source_url){const a=document.createElement('a');a.href=x.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Åpne kilde ↗';card.append(a);}box.append(card);}}
+async function reload(){await connect();flyers=check(await db.from('family_flyers').select('*').eq('family_id',familyId).order('created_at',{ascending:false}))||[];render();say('✅ Status oppdatert '+new Date().toLocaleTimeString('nb-NO')+'. '+flyers.length+' registreringer.');}
+async function run(button,label,fn){if(busy){say('⏳ Vent til pågående operasjon er ferdig.');return;}busy=true;button.disabled=true;const original=button.textContent;button.textContent=label;say(label);try{await fn();}catch(e){say('⚠️ '+(e.message||String(e)));console.error('Tilbudsjegeren',e);}finally{busy=false;button.disabled=false;button.textContent=original;}}
+$('hunterReload').addEventListener('click',()=>run($('hunterReload'),'⏳ Henter ...',reload));
+$('hunterSave').addEventListener('click',()=>run($('hunterSave'),'⏳ Lagrer ...',async()=>{const from=$('hunterFrom').value,until=$('hunterUntil').value,source=$('hunterSource').value.trim(),store=$('hunterStore').value;if(!from||!until||until<from)throw Error('Oppgi riktig datoperiode.');if(source&&!/^https:\/\//i.test(source))throw Error('Kildelenken må starte med https://');if(!$('hunterConfirmed').checked)throw Error('Bekreft kontroll av dato og småskrift.');const user=await connect();check(await db.from('family_flyers').insert({family_id:familyId,store,valid_from:from,valid_until:until,source_url:source||null,confirmed:true,created_by:user.id}));flyers=check(await db.from('family_flyers').select('*').eq('family_id',familyId).order('created_at',{ascending:false}))||[];render();$('hunterConfirmed').checked=false;say('✅ Avisstatus lagret for '+store+'. Bildene og OCR-teksten er ikke lagret.');}));
+function loadOCR(){return new Promise((resolve,reject)=>{if(window.Tesseract){resolve();return;}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=()=>window.Tesseract?resolve():reject(Error('OCR-biblioteket mangler.'));s.onerror=()=>reject(Error('Kunne ikke laste Tesseract OCR. Kontroller nettverk og innholdsblokkering.'));document.head.append(s);});}
+function hints(text){const box=$('hunterHints');box.replaceChildren();const matches=[...text.matchAll(/(?:\b\d{1,3}[,.]\d{2}\s*(?:kr)?\b|\b\d{1,2}\s*%|\buke\s*\d{1,2}\b|\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b)/gi)].map(m=>m[0]);const p=document.createElement('p');p.className='muted';p.textContent=matches.length?'Mulige priser, rabatter eller datoer (må kontrolleres): '+[...new Set(matches)].slice(0,35).join(' · '):'Ingen tydelige priser eller datoer funnet. Kontroller bildene manuelt.';box.append(p);}
+$('hunterText').addEventListener('input',()=>hints($('hunterText').value));
+$('hunterScan').addEventListener('click',()=>run($('hunterScan'),'⏳ Leser bilder ...',async()=>{
+ const files=[...$('hunterFile').files];if(!files.length)throw Error('Velg ett eller flere bilder først.');if(files.length>15)throw Error('Maks 15 bilder per skanning.');if(files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024))throw Error('Bruk JPG, PNG eller WebP, maks 8 MB per bilde.');
+ await loadOCR();const panel=$('hunterScanResult');panel.hidden=false;const pages=$('hunterPages');pages.replaceChildren();const texts=[];
+ const worker=await window.Tesseract.createWorker('nor');try{for(let i=0;i<files.length;i++){say('🔎 Leser bilde '+(i+1)+' av '+files.length+' ...');const file=files[i];const result=await worker.recognize(file);const text=result.data?.text||'';texts.push('SIDE '+(i+1)+' ('+file.name+')\n'+text);const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Side '+(i+1)+' · '+file.name;const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px';pre.textContent=text||'(ingen tekst gjenkjent)';detail.append(summary,pre);pages.append(detail);}}finally{await worker.terminate();}
+ $('hunterText').value=texts.join('\n\n');hints($('hunterText').value);say('✅ '+files.length+' bilder lest. Kontroller dato, småskrift og alle priser. Ingen tilbud er lagret automatisk.');
 }));
-// Initialization is isolated from the existing app, so an error in another feature cannot suppress button handlers.
-setTimeout(()=>perform(el('hunterReload'),'⏳ Kobler til ...',refresh),400);
+setTimeout(()=>run($('hunterReload'),'⏳ Kobler til ...',reload),500);
 })();
