@@ -1,0 +1,8 @@
+TESTVERSJON 40.2.25.0
+1. Ta sikkerhetskopi av eksisterende GitHub Pages-filer.
+2. Kjor supabase_40.2.25.0.sql i Supabase SQL Editor.
+3. Erstatt index.html og app.js i GitHub-prosjektet.
+4. Behold alle andre eksisterende filer (manifest, service-worker, ikoner, tema-bilder).
+5. Last inn siden pa nytt, logg inn, apne Tilbud og registrer en avis.
+
+Avgrensninger: Ingen automatisk innhenting, OCR, PDF-opplasting eller automatisk ekstraksjon av priser. Valgte filer blir ikke lagret. Gronn status krever manuelt bekreftet dato. Produktpriser registreres fortsatt i eksisterende tilbudsskjema.
