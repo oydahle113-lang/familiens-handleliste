@@ -42,13 +42,33 @@ async function tiles(file){
   return regions.map(r=>{const canvas=document.createElement('canvas');const scale=Math.min(2,2400/Math.max(r.w,r.h));canvas.width=Math.round(r.w*scale);canvas.height=Math.round(r.h*scale);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);return canvas;});
  }finally{bitmap.close();}
 }
-function candidateCard(item){const box=document.createElement('div');box.className='hunter-candidate';const title=document.createElement('strong');title.textContent='🔎 Forslag fra side '+item.page+' · må kontrolleres';box.append(title);
-const name=document.createElement('input');name.value=item.name;name.maxLength=150;name.setAttribute('aria-label','Produktnavn');
-const price=document.createElement('input');price.type='number';price.min='0.01';price.step='0.01';price.value=item.price||'';price.setAttribute('aria-label','Pris');
-const basis=document.createElement('select');[['unknown','Velg prisgrunnlag'],['kg','Per kg'],['package','Per pakke/stk']].forEach(([v,t])=>basis.add(new Option(t,v)));basis.value=item.basis;
-const label=document.createElement('small');label.textContent='Produktnavn';box.append(label,name);const pLabel=document.createElement('small');pLabel.textContent='Pris';box.append(pLabel,price);const bLabel=document.createElement('small');bLabel.textContent='Prisen gjelder';box.append(bLabel,basis);
-const feedback=document.createElement('div');feedback.className='muted';box.append(feedback);
-box.append(button('💾 Lagre som forslag',async()=>{feedback.textContent='⏳ Lagrer ...';try{const period=validPeriod();await connect();const n=name.value.trim(),v=Number(price.value);if(n.length<2||n.length>150||!Number.isFinite(v)||v<=0||v>100000||basis.value==='unknown')throw Error('Kontroller produktnavn, pris og om prisen gjelder kg eller pakke.');check(await db.from('flyer_offer_candidates').insert({family_id:familyId,store:$('hunterStore').value,product_name:n,offer_price:v,price_basis:basis.value,valid_from:period.from,valid_until:period.until,source_url:period.source||null,page_number:item.page,status:'suggested'}));feedback.textContent='✅ Lagret som forslag. Søk etter varen i handlelisten for å godkjenne.';}catch(e){feedback.textContent='⚠️ '+(e.message||String(e));}}));return box;}
+function candidateCard(item){
+ const box=document.createElement('div');box.className='hunter-candidate';
+ const title=document.createElement('strong');title.textContent='🔎 Forslag fra side '+(item.page||'?')+' · kontroller annonse';box.append(title);
+ function field(label,type,value){const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type=type;input.value=value??'';if(type==='number'){input.min='0';input.step='0.01';}box.append(l,input);return input;}
+ const name=field('Produktnavn','text',item.name);name.maxLength=150;
+ const price=field('Tilbudspris i kr (per pakke/stk, eller per kg for løsvekt)','number',item.price);
+ const basis=document.createElement('select');[['unknown','Velg prisgrunnlag'],['package','Per pakke/stk'],['kg','Per kg (løsvekt)']].forEach(([v,t])=>basis.add(new Option(t,v)));basis.value=item.basis||'unknown';box.append(basis);
+ const grams=field('Pakningsstørrelse i gram (valgfritt)','number',item.package_grams);
+ const before=field('Førpris per pakke/stk i kr (valgfritt)','number',item.before_price);
+ const unit=field('Oppgitt kilopris i kr/kg (valgfritt)','number',item.unit_price);
+ const feedback=document.createElement('p');feedback.className='muted';feedback.setAttribute('aria-live','polite');box.append(feedback);
+ function checkPrice(){const v=Number(price.value),g=Number(grams.value),u=Number(unit.value),old=Number(before.value);
+  if(!price.value||v<=0||basis.value==='unknown'){feedback.textContent='⚪ Velg pris og prisgrunnlag.';return false;}
+  if(grams.value&&g<=0){feedback.textContent='⚠️ Pakningsstørrelse må være over 0.';return false;}
+  if(unit.value&&u<=0){feedback.textContent='⚠️ Kilopris må være over 0.';return false;}
+  if(basis.value==='package'&&grams.value&&unit.value){const calc=v*1000/g,diff=Math.abs(calc-u);if(diff>Math.max(0.10,u*0.02)){feedback.textContent='🔴 Priskontroll feilet: '+v.toFixed(2)+' kr / '+g+' g = '+calc.toFixed(2)+' kr/kg, ikke '+u.toFixed(2)+' kr/kg. Rett tallene før lagring.';return false;}feedback.textContent='🟢 Kilopris kontrollert: '+calc.toFixed(2)+' kr/kg.';}
+  else feedback.textContent='🟠 Ikke nok opplysninger til å kontrollregne kilopris. Kontroller originalannonsen.';
+  if(before.value&&old<=v){feedback.textContent='⚠️ Førpris må være høyere enn tilbudspris.';return false;}
+  if(before.value&&old>v)feedback.textContent+=' Besparelse: '+(old-v).toFixed(2)+' kr.';
+  return true;
+ }
+ for(const el of [price,basis,grams,before,unit])el.addEventListener('input',checkPrice);checkPrice();
+ box.append(button('💾 Lagre kontrollert forslag',async()=>{if(!checkPrice())return;try{const period=validPeriod();await connect();const n=name.value.trim(),v=Number(price.value);if(n.length<2||n.length>150||v>100000)throw Error('Kontroller produktnavn og pris.');if(!confirm('Har du kontrollert riktig produkt og pris mot originalannonsen?'))return;
+ const row={family_id:familyId,store:$('hunterStore').value,product_name:n,offer_price:v,price_basis:basis.value,valid_from:period.from,valid_until:period.until,source_url:period.source||null,page_number:item.page||null,status:'suggested',package_grams:grams.value?Number(grams.value):null,before_price:before.value?Number(before.value):null,unit_price:unit.value?Number(unit.value):null};
+ check(await db.from('flyer_offer_candidates').insert(row));feedback.textContent='✅ Lagret som forslag for familien. Godkjenn fra handlelisten før prisbruk.';
+ }catch(e){feedback.textContent='⚠️ '+(e.message||String(e));}}));return box;
+}
 function showCandidates(items){const box=$('hunterCandidates');box.replaceChildren();const title=document.createElement('h3');title.textContent='Mulige produkttilbud ('+items.length+')';box.append(title);const note=document.createElement('p');note.className='muted';note.textContent='OCR kan koble feil pris til feil produkt. Kontroller hvert forslag mot originalbildet før lagring. Du kan også legge inn et manglende produkt manuelt.';box.append(note);for(const item of items.slice(0,35))box.append(candidateCard(item));box.append(button('➕ Legg inn manglende tilbudsforslag',()=>box.append(candidateCard({name:'',price:'',basis:'unknown',page:1}))));}
 $('hunterScan').addEventListener('click',()=>task($('hunterScan'),'⏳ Leser bilder ...',async()=>{
  const files=[...$('hunterFile').files];if(!files.length)throw Error('Velg bilder først.');
@@ -94,6 +114,7 @@ $('hunterAI').addEventListener('click',()=>task($('hunterAI'),'⏳ AI analyserer
  const heading=document.createElement('h3');heading.textContent=data.cached?'✅ Allerede analysert for familien':'✨ AI-analyse fullført';panel.append(heading);
  const info=document.createElement('p');info.className='muted';info.textContent=(data.count||0)+' tilbudsforslag er tilgjengelige for familien. AI-treff er ikke godkjente priser. Kontroller i handlelisten.';panel.append(info);
  for(const item of (data.items||[]).slice(0,30)){const line=document.createElement('p');line.textContent=item.product_name+' · '+money(item.offer_price)+'/'+(item.price_basis==='kg'?'kg':'pakke')+' · '+item.store;panel.append(line);}
+ const review=document.createElement('p');review.className='muted';review.textContent='Tilbudene er foreløpige AI-forslag. Kontroller pakningspris og kilopris i annonsen før godkjenning.';panel.append(review);
  say('✅ AI-resultatet er lagret for hele familien. Søk etter varen under Handle.');
 }));
 
