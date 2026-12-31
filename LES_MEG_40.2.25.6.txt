@@ -1,0 +1,9 @@
+FAMILIENS HANDLELISTE 40.2.25.6 – AI TEST
+1. Ta sikkerhetskopi av eksisterende GitHub Pages-filer.
+2. Kjor supabase_40.2.25.6.sql i Supabase SQL Editor. Forutsetter at 40.2.25.4 SQL allerede er kjort.
+3. I Supabase Dashboard > Edge Functions: Opprett funksjon med navn analyze-flyer. Lim inn innholdet i analyze-flyer_index.ts som index.ts og deploy. Behold JWT-verifisering aktivert.
+4. Supabase Edge Functions > Secrets: GEMINI_API_KEY skal vaere satt. Valgfritt GEMINI_MODEL=gemini-3.8-flash (eller et gyldig gratis vision-modellnavn fra din Google AI Studio-konto).
+5. Last opp index.html, app.js, tilbudsjegeren.js til GitHub Pages, behold ovrige filer. Hardoppdater Ctrl+Shift+R.
+6. Tilbud: velg 1-3 bilder, butikk, gyldighetsdato og bekreft smaaskrift, trykk Analyser med Gemini AI. Sjekk resultat og sok etter produkt under Handle. Godkjenn for prisbruk.
+7. Resultat lagres pa family_id og gjenbrukes av alle familiemedlemmer. Samme bilder, butikk og dato gjenbrukes via SHA-256-hash.
+OBS: Ingen automatisk ukentlig nedlasting er aktivert. Butikklenker er lagt inn. For ukentlig kontroll kreves kjedespesifikke tillatte datakilder og Supabase Cron, samt lokal butikk/postnummer der det er aktuelt. Ingen faktiske Gemini-kall eller Supabase-deploy er utfort i denne pakken. Gratis API-kvote og modelltilgang ma sjekkes i AI Studio.
