@@ -1,0 +1,7 @@
+Oppdatert Gemini-standardmodell: gemini-2.5-flash.
+1. Supabase > Edge Functions > analyze-flyer > Code.
+2. Erstatt innholdet i index.ts med analyze-flyer_index.ts og trykk Deploy.
+3. Dersom GEMINI_MODEL finnes i Edge Functions > Secrets, overstyrer den standardmodellen. Sett den til gemini-2.5-flash eller fjern overstyringen. Ikke endre GEMINI_API_KEY.
+4. Test ett lite PNG-bilde i Tilbudsjegeren.
+Appfilene er de samme som i 40.2.25.11. Ingen ny SQL kreves.
+Ikke bekreftet testet mot din Supabase/Gemini.
