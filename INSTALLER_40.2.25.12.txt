@@ -1,0 +1,6 @@
+40.2.25.12 - Sammenleggbare Gemini-forslag
+1. Ta sikkerhetskopi av eksisterende GitHub-filer.
+2. Last opp index.html og tilbud_40.2.25.12.js fra ZIP til samme mappe på GitHub. Øvrige filer kan beholdes uendret dersom 40.2.25.11 allerede er installert.
+3. Oppdater appen (Ctrl+Shift+R).
+4. Analyser ett bilde med Gemini. Test Vis/skjul, Tøm visning og Hent lagrede Gemini-forslag.
+Ingen SQL eller Edge Function-endringer. Gemini-koden er ikke endret.
