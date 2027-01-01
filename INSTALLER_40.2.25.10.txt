@@ -1,0 +1,7 @@
+40.2.25.10 - forsiktig automatisk priskontroll (test)
+1. Ta sikkerhetskopi av eksisterende GitHub-filer.
+2. Last opp de seks HTML/JS-filene fra ZIP til samme GitHub-mappe.
+3. Behold Supabase SQL og tabell fra 40.2.25.9; ingen ny SQL nødvendig.
+4. Oppdater appen. Åpne Tilbudsjegeren og seksjonen Automatisk kvalitetskontroll. Trykk Kontroller lagrede forslag.
+5. Se om feilaktige Grandiosa- og Stange-forslag blir merket som usikre.
+VIKTIG: Dette er matematisk/regelbasert kontroll, ikke en ny Gemini-analyse. Ingen produkter blir automatisk godkjent. Bilder lagres ikke i arkivet, så AI kan ikke etterprøve dem uten ny bildeopplasting.
