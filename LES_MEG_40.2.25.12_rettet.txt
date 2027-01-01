@@ -1,0 +1,7 @@
+Gemini-visningen er nå innebygd i index.html.
+1. Ta sikkerhetskopi av den eksisterende index.html på GitHub.
+2. Last opp index.html fra denne ZIP-filen og erstatt eksisterende index.html.
+3. Behold alle andre filer på GitHub uendret. Ingen SQL eller Supabase-endringer.
+4. Oppdater nettsiden med Ctrl+Shift+R. Test at Gemini-forslag kan vises/skjules og at Tøm Gemini-visning finnes.
+5. Tømming påvirker bare skjermen, ikke lagrede forslag i Supabase.
+Testet: HTML-kobling og ZIP-struktur. Ikke nettlesertestet i din app.
