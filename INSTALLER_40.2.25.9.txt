@@ -1,0 +1,10 @@
+40.2.25.9 - Familiearkiv for OCR-forslag (testversjon)
+1. Ta sikkerhetskopi av GitHub-filene.
+2. Kjør supabase_40.2.25.9.sql i Supabase SQL Editor.
+3. Last opp index.html, app.js, tilbudsjegeren.js, tilbud_40.2.25.8.js og tilbud_40.2.25.9.js i samme GitHub-mappe.
+4. Oppdater nettsiden (Ctrl+Shift+R). På iPhone: lukk/åpne fanen eller tøm nettstedsdata ved behov.
+5. Åpne Tilbud. Kjør OCR én gang. Velg 'Arkiver OCR-forslag for familien'.
+6. Tøm visningen og trykk 'Hent lagrede analyser'. Test med et annet familiemedlem.
+MERK: Dette arkiverer OCR-forslag, men reoppretter ikke redigerbare OCR-kort automatisk. Forslagene er ikke godkjente priser.
+Eksisterende Gemini-funksjon er uendret. Ingen automatisk innhenting av kundeaviser.
+Duplikatkontroll bruker butikk + gyldighetsperiode + metode, ikke bildehash. Nye sider for samme periode krever en senere utvidelse.
