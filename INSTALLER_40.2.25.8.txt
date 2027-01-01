@@ -1,0 +1,10 @@
+40.2.25.8 PATCH FOR 40.2.25.7
+1. Ta sikkerhetskopi av eksisterende GitHub Pages-app.
+2. Last opp tilbud_40.2.25.8.js til samme mappe som index.html.
+3. I index.html: sett inn denne linjen RETT FORAN </body>:
+<script src="./tilbud_40.2.25.8.js?v=40.2.25.8" defer></script>
+4. Behold alle eksisterende filer og Supabase-tabeller. Ingen ny SQL eller Edge Function-kode trengs for denne patchen.
+5. Oppdater med Ctrl+Shift+R.
+6. Test: OCR-forslag kan foldes sammen og tommes fra skjermen. AI sender komprimerte bilder og gir timeout etter 60 sekunder, og viser faktiske feil fra Edge Function.
+7. Begrensning: Dette er en inkrementell patch, ikke en fullstendig ombygd pris- og sokemotor. Sammenligning av Kassalapp og avispriser fra Python-eksemplet er ikke implementert her. Eksisterende produktmatching beholdes.
+8. Ingen reell Supabase/Gemini-kjoring er utført. Test med ett REMA-bilde først.
