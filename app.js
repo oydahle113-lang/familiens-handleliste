@@ -2017,23 +2017,36 @@ let activePricePanel = null;
               (norm(x.name).startsWith(normalized+' ')||normalized.startsWith(norm(x.name)+' ')))
           ));
           if(matches.length){
-            const existing=matches[0];
-            const sameCode=code&&validGtin(existing.gtin)===code;
-            const choice=window.prompt('Mulig duplikat på handlelisten: '+existing.name+' ('+existing.quantity+' '+existing.unit+').\n'+
-              (sameCode?'Samme GTIN.':'Produktidentitet ikke bekreftet. Kontroller variant og pakning.')+'\n'+
-              '1 = Oppdater eksisterende vare (behold antall og kjøpt-status)\n'+
-              '2 = Legg til som egen vare\n'+
-              '0 = Avbryt','0');
-            if(choice===null||choice.trim()==='0')return;
-            if(choice.trim()==='1'){
-              if(existing.unit!==unit){msg('Ulike enheter. Velg egen vare eller korriger enheten først.');return;}
-              const patch={name,store:$('store').value,...(price!==null?{price,price_basis:chosen?.gtin?'package':existing.price_basis||'package'}:{}),
-                ...(code&&!existing.gtin?{gtin:code,package_size:chosen?.package_size||null}:{}),
+            const result=await new Promise(resolve=>{
+              const dialog=document.createElement('dialog');dialog.className='save-lists-dialog';
+              dialog.style.cssText='border:0;border-radius:14px;padding:18px;width:min(92vw,440px);max-height:85vh;overflow:auto';
+              const title=document.createElement('h3');title.textContent='🛒 Mulig duplikat';
+              const info=document.createElement('p');info.textContent='Kontroller riktig produkt og pakning. Ingenting endres før du velger.';
+              const label=document.createElement('label');label.textContent='Velg eksisterende vare';
+              const select=document.createElement('select');select.setAttribute('aria-label','Velg eksisterende vare');
+              matches.forEach((x,i)=>select.add(new Option(x.name+' · '+x.quantity+' '+x.unit+' · '+(x.gtin||'GTIN mangler')+' · '+(x.package_size||'pakning ukjent'),String(i))));
+              const actions=document.createElement('div');actions.className='actions';
+              function finish(action){dialog.close();dialog.remove();resolve({action,existing:matches[Number(select.value)]});}
+              dialog.addEventListener('cancel',e=>{e.preventDefault();finish('cancel');});
+              actions.append(btn('✅ Oppdater valgt vare',()=>finish('update')),
+                btn('➕ Legg til som ny vare',()=>finish('new')),
+                btn('❌ Avbryt',()=>finish('cancel')));
+              dialog.append(title,info,label,select,actions);document.body.append(dialog);dialog.showModal();
+            });
+            if(result.action==='cancel')return;
+            if(result.action==='update'){
+              const existing=result.existing;
+              if(existing.unit!==unit){msg('Ulike enheter. Kontroller vare og enhet før oppdatering.');return;}
+              const code=validGtin(chosen?.gtin),existingCode=validGtin(existing.gtin);
+              if(code&&existingCode&&code!==existingCode){msg('Ulike GTIN. Kan ikke overskrive et annet produkt.');return;}
+              if(!confirm('Oppdatere '+existing.name+' med '+name+'? Antall og kjøpt-status beholdes.'))return;
+              const patch={name,store:$('store').value,
+                ...(price!==null?{price,price_basis:code?'package':existing.price_basis||'package'}:{}),
+                ...(code&&!existingCode?{gtin:code,package_size:chosen?.package_size||null}:{}),
                 ...(!existing.image_url&&!existing.image_path&&chosen?.image_url?{image_url:chosen.image_url}:{})};
               check(await db.from('shopping_items').update(patch).eq('id',existing.id).eq('family_id',family.id));
-              await refresh();msg('✅ Eksisterende vare oppdatert. Antall er beholdt.');return;
+              await refresh();msg('✅ Eksisterende vare oppdatert uten ekstra varelinje.');return;
             }
-            if(choice.trim()!=='2'){msg('Ingen endring. Velg 0, 1 eller 2.');return;}
           }
         const photoPath = shoppingPhotoFile ? await uploadPhoto(shoppingPhotoFile) : null;
         try { check(

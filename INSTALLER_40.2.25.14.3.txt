@@ -1,0 +1,8 @@
+40.2.25.14.3 - mobilvennlig duplikatdialog
+1. Ta sikkerhetskopi av index.html og app.js.
+2. Last opp disse to filene til GitHub i samme mappe.
+3. Behold alle andre filer. Ingen SQL eller Edge Function-endringer.
+4. Test: Legg til Grandiosa via tilbudet, velg en eksisterende vare i dialogen.
+5. Trykk Oppdater valgt vare, Legg til som ny vare eller Avbryt.
+6. Ingen eksisterende duplikater slettes automatisk.
+Ikke testet mot din Supabase.
