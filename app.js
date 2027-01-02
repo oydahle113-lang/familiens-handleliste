@@ -104,6 +104,8 @@
         .single(),
     );
     family = f;
+      try { window.FamilyPriceHistory2514?.init({supabase:db,familyId:f.id}); }
+      catch(e){ console.warn('Prishistorikk ikke tilgjengelig',e); }
     const all = check(
       await db
         .from("family_members")
@@ -871,6 +873,12 @@ let activePricePanel = null;
               localStorage.setItem(key,JSON.stringify(known));
             }catch(e){console.warn('Kunne ikke lagre lokal produktpreferanse',e);}
             try{await rememberFamilyProduct(x.name,item);}catch(e){console.warn('Produktet ble lagret på handlelisten, men ikke i familiens produktregister',e);}
+                          try { await window.FamilyPriceHistory2514?.savePrice({
+                product_name:item.label,gtin:item.gtin||null,store:item.best.store,price:item.best.price,
+                package_grams:(()=>{const m=packMeasure({size:item.size,label:item.label});return m?.unit==='kg'?m.amount*1000:null;})(),
+                price_basis:'package',price_type:'unknown',source:'kassalapp',confidence:'unverified',
+                observed_at:item.best.checked?item.best.checked+'T12:00:00Z':new Date().toISOString()
+              }); } catch(e){console.warn('Prishistorikk kunne ikke lagres',e);}
             closePricePanel();await refresh();msg('✅ Pris og butikk oppdatert for '+x.name+(item.gtin?' · GTIN '+item.gtin:' · GTIN ikke tilgjengelig')+'.');
           }));
           line.append(text,choose);content.append(line);
@@ -2977,7 +2985,20 @@ let activePricePanel = null;
 
   init().catch(err);
 
-  // v40.2.23.1: kamera-skanning og trygg manuell GTIN-reserve.
+      // 40.2.25.14: compact family price history lookup.
+    document.getElementById('history2514Search')?.addEventListener('click',()=>run(async()=>{
+      const box=document.getElementById('history2514Results');box.replaceChildren();
+      const name=document.getElementById('history2514Name').value.trim();
+      if(name.length<2){box.textContent='Skriv minst to tegn.';return;}
+      if(!window.FamilyPriceHistory2514){box.textContent='Prishistorikk-modulen mangler.';return;}
+      try{const rows=await window.FamilyPriceHistory2514.search({productName:name,limit:40});
+        if(!rows.length){box.textContent='Ingen historiske priser lagret for dette søket.';return;}
+        for(const r of rows){const line=document.createElement('div');line.className='row';
+          line.textContent=r.product_name+' · '+r.store+' · '+kr(Number(r.price))+' · '+r.source+' · '+(r.observed_at||'').slice(0,10)+' · '+(r.active_offer?'Aktivt kontrollert tilbud':r.price_type==='offer'?'Tilbud, ikke bekreftet som aktivt':'Prisobservasjon')+' · '+(r.confidence==='verified'?'kontrollert':'usikker');
+          box.append(line);}
+      }catch(e){box.textContent='Prishistorikk kunne ikke hentes: '+e.message;}
+    }));
+// v40.2.23.1: kamera-skanning og trygg manuell GTIN-reserve.
   let scannerStream=null, scannerTimer=null, scannerWorking=false;
   function scannerStop(){
     if(typeof zxingControls!=='undefined' && zxingControls){try{zxingControls.stop();}catch(e){}zxingControls=null;}

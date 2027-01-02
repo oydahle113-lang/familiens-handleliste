@@ -1,0 +1,17 @@
+Familiens handleliste 40.2.25.14 - integrert testpakke
+
+1. Ta sikkerhetskopi av eksisterende GitHub-filer.
+2. Kjor prishistorikk_40.2.25.14.sql i Supabase SQL Editor.
+3. Last opp index.html, app.js og prishistorikk_40.2.25.14.js til GitHub.
+4. Behold alle eksisterende tilbud_*.js, tilbudsjegeren.js og andre filer.
+5. Lukk og apne appen. Under Tilbud finnes Prishistorikk (12 maneder).
+
+NYTT: Ved bekreftet valg av Kassalapp-pris i Finn pris pa handlelisten
+lagres en usikker prisobservasjon separat, uten a stoppe handlelisten ved feil.
+Gemini-forslag blir IKKE automatisk kopiert til historikktabellen i denne
+versjonen. Gamle Kassalapp-priser importeres ikke. Ingen automatisk sletting.
+Bildelagring er ikke endret. Andre funksjoner er ikke bevisst endret.
+
+TEST: Sjekk at innlogging, handleliste og Gemini-knappen fungerer. Velg en
+Kassalapp-pris pa en vare, deretter sok produktnavnet under Prishistorikk.
+Dette er ikke testet mot din Supabase; SQL kan kreve tilpasning til RLS.
