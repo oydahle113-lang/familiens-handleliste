@@ -1,0 +1,19 @@
+40.2.25.13 - Privat lagring av originale avisbilder i Supabase (TEST)
+
+1. Ta sikkerhetskopi av dagens GitHub-filer.
+2. Supabase > SQL Editor: kjør supabase_40.2.25.13.sql én gang.
+   Den oppretter en PRIVAT Storage-bucket og en familiebeskyttet metadatatabell.
+3. GitHub: erstatt index.html og last opp tilbud_40.2.25.13.js i samme mappe.
+   De andre filene beholdes uendret fra fungerende 40.2.25.12.
+4. Oppdater appen (Ctrl+Shift+R). Åpne Tilbudsjegeren.
+5. Velg butikk, gyldighetsdatoer og ett PNG/JPG-bilde. Kryss av for dato/småskrift.
+6. Åpne «Lagre originalbilder for familien» og trykk «Lagre valgte bilder».
+7. Trykk «Hent lagrede bilder». Test at bildet kan åpnes, og at samme bilde ikke lagres på nytt.
+
+BEGRENSNINGER:
+- Bildene lagres privat og kan hentes av innloggede familiemedlemmer.
+- Denne versjonen starter IKKE Gemini automatisk og endrer IKKE fungerende AI-kode.
+- Gemini bruker fortsatt valgt fil fra nettleseren. Automatisk gjenanalyse av lagrede bilder kommer senere.
+- Maks 8 MB per bilde, 1-20 bilder per lagringsoperasjon. Bilder slettes ikke automatisk.
+- Ingen eksisterende 18 AI-forslag eller OCR-arkiver endres.
+- Testet: JavaScript-syntaks og ZIP-struktur. Supabase RLS/Storage må testes i prosjektet ditt.
