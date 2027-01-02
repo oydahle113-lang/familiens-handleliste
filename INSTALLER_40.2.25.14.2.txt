@@ -1,0 +1,9 @@
+40.2.25.14.2 TEST: Duplikatkontroll ved Legg til vare.
+1. Ta kopi av fungerende index.html og app.js.
+2. Last opp index.html og app.js fra pakken til GitHub.
+3. Behold alle andre filer, inkludert tilbud_*.js og prishistorikk_40.2.25.14.js.
+4. Ingen SQL eller Edge Function-endringer.
+5. Test Grandiosa: Bruk tilbud i skjemaet, trykk Sjekk lager og legg til.
+6. Hvis en mulig duplikat finnes, velg 1 for oppdatering, 2 for egen vare eller 0 for avbryt.
+Viktig: 14.1-rettelsen for gammel Kassalapp-pris er viderefort.
+Test ikke bekreftet mot Supabase.
