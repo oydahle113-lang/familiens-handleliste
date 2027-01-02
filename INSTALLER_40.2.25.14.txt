@@ -1,0 +1,23 @@
+FAMILIENS HANDLELISTE 40.2.25.14 - PRISHISTORIKK, INTEGRASJONSUTKAST
+
+VIKTIG: Denne pakken er et tillegg, ikke en komplett ny app. De eksisterende
+appfilene var ikke tilgjengelige for sikker sammenslåing. Ikke erstatt index.html.
+
+1. Ta sikkerhetskopi av den fungerende appen.
+2. Kjør prishistorikk_40.2.25.14.sql i Supabase SQL Editor.
+3. Last opp prishistorikk_40.2.25.14.js til samme GitHub-mappe som index.html.
+4. Når appens gjeldende index.html og JS-filer er tilgjengelige, må modulen
+   kobles til eksisterende Supabase-klient og familie-ID. Eksempel:
+   <script src="./prishistorikk_40.2.25.14.js" defer></script>
+   FamilyPriceHistory2514.init({supabase: eksisterendeKlient, familyId: aktivFamilieId});
+   await FamilyPriceHistory2514.savePrice({product_name:'Grandiosa Original',
+     store:'REMA 1000',price:29.90,source:'gemini',price_type:'offer',
+     confidence:'unverified',valid_from:'2026-12-28',valid_until:'2027-01-01'});
+   await FamilyPriceHistory2514.search({productName:'Grandiosa'});
+   Eksemplet over er IKKE automatisk koblet inn i appen.
+
+Denne versjonen lager egen RLS-beskyttet historikktabell, men overfører IKKE
+eldre Kassalapp-priser, automatisk Gemini-forslag eller bilder. Den har ingen
+automatisk 12-måneders sletting. SQL har kun en kommentert oppryddingsspørring.
+Den eksisterende Gemini-analysen og lagrede 18 forslag påvirkes ikke.
+Ikke kjør eksempel-innsettingen med mindre du ønsker å lagre testdata.
