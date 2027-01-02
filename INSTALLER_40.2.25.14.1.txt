@@ -1,0 +1,8 @@
+40.2.25.14.1 - Rettelse av direkte registrering fra Kassalapp.
+1. Ta sikkerhetskopi av index.html og app.js i GitHub.
+2. Last opp index.html og app.js fra denne ZIP-pakken.
+3. Behold alle andre filer, inkludert prishistorikk_40.2.25.14.js og tilbudsjegeren.js.
+4. Ingen SQL eller Edge Function-endringer.
+5. Test gammel pris: direkteknapp skal legge til produkt UTEN pris, med bekreftelse.
+6. Test fersk pris: direkteknapp skal legge til med pris.
+Ingen av disse testene er kjort mot din Supabase.

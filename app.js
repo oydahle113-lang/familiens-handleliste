@@ -2534,27 +2534,33 @@ let activePricePanel = null;
           if (prices.length) {
             const selectedCode=gtinDetails(item).gtin;
             const pack=packMeasure({size,label:name});
-            const pick=btn('🛒 Legg direkte til handlelisten',()=>run(async()=>{
-              if(!selectedCode){msg('GTIN mangler. Velg et annet treff eller registrer varen manuelt.');return;}
-              const amount=1, chosenPrice=prices[0];
-              if(!priceFresh(chosenPrice)){msg('Prisen er eldre enn 14 dager eller mangler kontrolldato. Velg en oppdatert pris, eller registrer egen pris manuelt.');return;}
-                if(!allowedStore(chosenPrice.store))throw Error('Butikken er ikke valgt av familien.');
-              const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin)===selectedCode);
-              const message='Legge til '+name+'?\nGTIN: '+selectedCode+'\nPakning: '+(size||'Ikke oppgitt')+
-                '\nPris per pakke: '+kr(chosenPrice.value)+' hos '+chosenPrice.store+
-                (pack?'\nEnhetspris: '+kr(chosenPrice.value/pack.amount)+'/'+pack.unit:'\nEnhetspris ukjent')+
-                '\n\n'+(existing?'Varen finnes allerede. Antallet økes med 1, og valgt pris/butikk oppdateres.':'Varen legges til med antall 1 stk.')+
-                '\nPrisen er ikke garantert dagspris.';
-              if(!confirm(message))return;
-              const patch={price:chosenPrice.value,store:chosenPrice.store,price_basis:'package'};
-              if(existing){check(await db.from('shopping_items').update({...patch,quantity:Number(existing.quantity)+amount,unit:'stk'}).eq('id',existing.id).eq('family_id',family.id));}
-              else check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:amount,unit:'stk',gtin:selectedCode,package_size:size||name,image_url:safeImage(imageValue),added_by:user.id,...patch}));
-              const observed=prices.filter(v=>allowedStore(v.store)&&priceFresh(v)).map(v=>({price:v.value,store:v.store,checked:v.checked}));
-              if(observed.length)chosenProductPrices.set(selectedCode,{time:Date.now(),offers:[{label:name,size,gtin:selectedCode,prices:observed,best:observed[0],matchScore:3}]});
-              await refresh();box.hidden=true;tools.open=false;hero.scrollIntoView({behavior:'smooth',block:'start'});
-              msg('✅ '+name+' er lagret på handlelisten med pris per pakke.');
-            }));
-            const chooseOnly=btn('Bruk i skjemaet',()=>{
+                          const pick=btn('🛒 Legg direkte til handlelisten',()=>run(async()=>{
+                if(!selectedCode){msg('GTIN mangler. Bruk i skjemaet for å registrere varen.');return;}
+                const amount=1,chosenPrice=prices[0],fresh=priceFresh(chosenPrice);
+                const existing=shopping.find(x=>!x.purchased&&!x.transferred&&validGtin(x.gtin)===selectedCode);
+                const detail='Produkt: '+name+'\nGTIN: '+selectedCode+'\nPakning: '+(size||'Ikke oppgitt')+'\n'+
+                  (fresh?'Pris per pakke: '+kr(chosenPrice.value)+' hos '+chosenPrice.store+'\nPris må kontrolleres i butikk.':
+                  'Prisen er utdatert eller mangler dato. Produktet legges til UTEN pris og butikk.')+'\n\n'+
+                  (existing?'Varen finnes allerede. Antallet økes med 1.':'Varen legges til med antall 1 stk.');
+                if(!confirm('Legge til '+name+'?\n\n'+detail))return;
+                const patch=fresh?{price:chosenPrice.value,store:chosenPrice.store,price_basis:'package'}:{};
+                if(existing){
+                  check(await db.from('shopping_items').update({quantity:Number(existing.quantity)+amount,...patch}).eq('id',existing.id).eq('family_id',family.id));
+                }else{
+                  check(await db.from('shopping_items').insert({family_id:family.id,name,quantity:amount,unit:'stk',gtin:selectedCode,
+                    package_size:size||name,image_url:safeImage(imageValue),added_by:user.id,price_basis:'package',...patch}));
+                }
+                if(fresh){
+                  const observed=prices.filter(v=>allowedStore(v.store)&&priceFresh(v)).map(v=>({price:v.value,store:v.store,checked:v.checked}));
+                  if(observed.length)chosenProductPrices.set(selectedCode,{time:Date.now(),offers:[{label:name,size,gtin:selectedCode,prices:observed,best:observed[0],matchScore:3}]});
+                  try{await window.FamilyPriceHistory2514?.savePrice({product_name:name,gtin:selectedCode,store:chosenPrice.store,
+                    price:chosenPrice.value,price_basis:'package',price_type:'unknown',source:'kassalapp',confidence:'unverified',
+                    observed_at:chosenPrice.checked+'T12:00:00Z'});}catch(e){console.warn('Prishistorikk ikke lagret',e);}
+                }
+                await refresh();box.hidden=true;tools.open=false;hero.scrollIntoView({behavior:'smooth',block:'start'});
+                msg('✅ '+name+' lagt til handlelisten'+(fresh?' med registrert pris.':' uten utdatert pris.') );
+              }));
+const chooseOnly=btn('Bruk i skjemaet',()=>{
               $('name').value=name;$('unit').value='stk';$('qty').value='1';$('price').value=priceFresh(prices[0])?prices[0].value:'';
               selectedProduct={name,image_url:safeImage(imageValue),ean:selectedCode,gtin:selectedCode,package_size:size||name};
               const allowed=[...$('store').options].find(o=>norm(o.value)===norm(prices[0].store));
